@@ -31,6 +31,10 @@ use wry::{DragDropEvent, NewWindowResponse, WebContext, WebViewBuilder};
 pub struct Config {
     project: String,
     kind: String,
+    scheme: String,
+    project_file: String,
+    export_plist: String,
+    ios_min: String,
     profile: String,
     arch: String,
     min_os: String,
@@ -47,8 +51,12 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             project: String::new(),
-            kind: "auto".into(),
-            profile: "Debug".into(),
+            kind: "macapp".into(),
+            scheme: String::new(),
+            project_file: String::new(),
+            export_plist: "ExportOptions.plist".into(),
+            ios_min: String::new(),
+            profile: "Release".into(),
             arch: "x86_64".into(),
             min_os: "13.0".into(),
             jobs: 6,
@@ -71,7 +79,12 @@ enum Ui {
 }
 fn notify_error(s: &str) {
     unsafe {
-        let _ = MessageBoxW(None, &HSTRING::from(s), w!("MacBuild"), MB_ICONERROR);
+        let _ = MessageBoxW(
+            None,
+            &HSTRING::from(s),
+            w!("VCMacRemoteBuilder"),
+            MB_ICONERROR,
+        );
     }
 }
 fn launch() -> Result<()> {
@@ -118,7 +131,7 @@ fn launch() -> Result<()> {
             Arc::new(AtomicBool::new(false)),
         );
         if let Err(e) = result {
-            eprintln!("[MacBuild] {e:#}");
+            eprintln!("[VCMacRemoteBuilder] {e:#}");
             std::process::exit(1)
         }
         return Ok(());
@@ -130,14 +143,15 @@ fn launch() -> Result<()> {
     };
     if let Some(folder) = args.first().filter(|a| Path::new(a).is_dir()) {
         config.project = folder.clone();
-        config.kind = "auto".into();
+        config.scheme.clear();
+        config.project_file.clear();
         config.artifacts.clear();
     }
     let ev = EventLoopBuilder::<Ui>::with_user_event().build();
     let proxy = ev.create_proxy();
     let icon = Icon::from_rgba(include_bytes!("../assets/icon.rgba").to_vec(), 64, 64).ok();
     let window = WindowBuilder::new()
-        .with_title("MacBuild  ·  远程编译")
+        .with_title("VCMacRemoteBuilder  ·  V.Chord.Yu")
         .with_inner_size(LogicalSize::new(1080., 712.))
         .with_min_inner_size(LogicalSize::new(800., 575.))
         .with_window_icon(icon.clone())
@@ -222,13 +236,17 @@ fn launch() -> Result<()> {
                             let action=msg["action"].as_str().unwrap_or("").to_string();
                             if test && !(op=="run"&&action=="list"){return Err(anyhow!("测试模式只支持预览"))}
                             if op!="run" || action=="build" { engine::validate_target(&cfg)?; }
-                            if config.project!=cfg.project||config.output!=cfg.output||config.profile!=cfg.profile||config.kind!=cfg.kind||config.arch!=cfg.arch||config.min_os!=cfg.min_os{latest=None;}
+                            if config.project!=cfg.project||config.output!=cfg.output||config.profile!=cfg.profile||config.kind!=cfg.kind||config.arch!=cfg.arch||config.min_os!=cfg.min_os||config.ios_min!=cfg.ios_min||config.scheme!=cfg.scheme||config.project_file!=cfg.project_file{latest=None;}
                             setup::save(&settings,&cfg)?;
                             config=cfg.clone();
                             if op=="save"{send(json!({"op":"saved"}));return Ok(());}
                             if op=="vscode"{let t=setup::open_vscode(&base,&cfg)?;send(json!({"op":"info","text":t}));return Ok(());}
-                            ensure!(["doctor","build","list","sync"].contains(&action.as_str()),"未知操作");
+                            ensure!(["doctor","build","list","sync","preview"].contains(&action.as_str()),"未知操作");
                             let p=proxy.clone();let p2=proxy.clone();let token=Arc::new(AtomicBool::new(false));active=Some(token.clone());
+                            let mut cfg=cfg;
+                            if action=="preview" {
+                                cfg.profile="Debug".into();
+                            }
                             let out=setup::results(&base,&cfg);
                             thread::spawn(move||{
                                 let start=Instant::now();

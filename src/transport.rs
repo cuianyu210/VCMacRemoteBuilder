@@ -27,9 +27,16 @@ command -v node >/dev/null || { echo 'DevKit node not found' >&2; exit 74; }
 id -un
 /usr/bin/sw_vers -productVersion
 /usr/bin/uname -sm
-for t in node cmake ninja cargo rustc; do
-  command -v "$t"
-  "$t" --version
+node --version
+if [[ -d /Applications/Xcode.app/Contents/Developer ]]; then
+  export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+  /usr/bin/xcodebuild -version || echo 'Xcode not ready'
+  /usr/bin/xcodebuild -showsdks | /usr/bin/grep -E 'iphoneos|macosx' || true
+else
+  echo 'Check Xcode path before packaging Apple apps.'
+fi
+for t in cmake ninja cargo rustc; do
+  if command -v "$t"; then "$t" --version || true; else echo "$t: not installed (optional)";fi
 done
 echo 'DevKit ready'
 "#,

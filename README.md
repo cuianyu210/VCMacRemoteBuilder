@@ -1,116 +1,120 @@
-# MacRemoteBuilder
+# VCMacRemoteBuilder
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-A single-file Windows desktop app for building macOS projects over SSH. Edit locally, choose a Mac target, and get the build results back without managing a folder of helper scripts.
+Build and package Apple apps from Windows, with a Mac doing the actual work. **VC stands for V.Chord.Yu.** The Rust client is one executable: choose a project, watch the build log, and retrieve the app package.
 
-## Recommended VM for Windows: [Reims-Go](https://github.com/Nwflower/Reims-Go)
+## A good companion: [Reims-Go](https://github.com/Nwflower/Reims-Go)
 
-If you want to keep your editor and your macOS build machine on the same Windows PC, **we recommend [Reims-Go](https://github.com/Nwflower/Reims-Go)**. One detail we especially appreciate is its **Connection → SSH** panel. It shows the forwarded address, so you can point MacBuild at the VM without looking up the guest IP or exposing SSH to the whole LAN.
+For an editor and macOS build VM on the same Windows PC, we recommend **Reims-Go**. Its **Connection → SSH** panel makes the forwarded address easy to find. A physical Mac reachable over SSH works too.
 
-We tested this setup on an Intel macOS guest. Both the C++20 and Rust examples built for **ARM64 (macOS 13.0)** and **Intel (macOS 14.0)**. We checked the architecture and deployment target in all four returned binaries and ran the two Intel builds on the guest.
+Our earlier Reims-Go tests built both C++20 and Rust examples for **ARM64 / macOS 13.0** and **Intel / macOS 14.0**. We checked the architecture and deployment target of all four returned binaries and ran the two Intel builds on the guest. Those results cover the C++/Rust workflow, not iOS signing or App Store distribution.
 
-Thanks to **Nwflower and the Reims-Go contributors** for making this workflow so convenient. If you find it useful too, [give Reims-Go a star](https://github.com/Nwflower/Reims-Go). A physical Mac reachable over SSH works as well.
+Thanks to **Nwflower and the Reims-Go contributors** for making this setup convenient. If it helps you too, consider [giving Reims-Go a star](https://github.com/Nwflower/Reims-Go).
 
 ## Download
 
-**[Download MacBuild.exe](https://github.com/cuianyu210/MacRemoteBuilder/releases/latest/download/MacBuild.exe)** · [SHA-256 checksum](https://github.com/cuianyu210/MacRemoteBuilder/releases/latest/download/MacBuild.exe.sha256) · [v1.1.0 release](https://github.com/cuianyu210/MacRemoteBuilder/releases/tag/v1.1.0)
+**[VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.2.0 release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.2.0)
 
-The Windows x64 executable is unsigned. Download it from this repository, check its checksum, and decide whether you trust it before running it. A matching checksum checks the download against the published file; it is not a code-signing certificate.
+This is an **unsigned Windows x64 executable**. Download from this repository, compare the published checksum, and decide whether you trust the binary before running it. A checksum is not a code-signing certificate.
 
 ```powershell
-Get-FileHash .\MacBuild.exe -Algorithm SHA256
+Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256
 ```
 
-## What it does
+The interface is in Simplified Chinese. Windows needs **OpenSSH Client** and **Microsoft Edge WebView2 Runtime**; it does not need Python, Node.js, Rust, or a directory of companion scripts to run the release.
 
-- Builds **CMake + Ninja**, **Cargo workspaces**, and standalone **Ninja** projects.
-- Selects **Apple Silicon (`arm64`)** or **Intel (`x86_64`)**, a minimum macOS version, and Debug or Release.
-- Uploads changed source files, preserves unchanged file timestamps, and mirrors source deletions.
-- Streams build logs and downloads artifacts after a successful build, with SHA-256 verification.
-- Checks returned Mach-O artifacts against the requested architecture and deployment version.
-- Creates a separate VS Code workspace with a **Ctrl+Shift+B** build task.
+## Choose the output you need
 
-The interface is in Simplified Chinese. The Windows client is written in Rust. Its UI and remote worker are embedded in the executable; Windows does not need Python, Node.js, or Rust to run the app.
+| Mode | Result | Requirements |
+|---|---|---|
+| **macOS app** (`macapp`, default) | Xcode `.app` and a verified compressed `.dmg` | Full Xcode, macOS SDK, a shared scheme |
+| **Signed iOS app** (`ios`) | Exported `.ipa`, checked for device platform and team signature | Full Xcode, iPhoneOS SDK, valid project signing, certificates/profiles, and `ExportOptions.plist` |
+| **iOS build check** (`ioscheck`) | Unsigned iPhoneOS `.app` and `-unsigned.zip` | Full Xcode and iPhoneOS SDK; for build validation |
+| **CMake / Cargo / Ninja** | Executables, libraries, or selected build outputs | The chosen build system and toolchain |
 
-## Requirements
+**An unsigned ZIP is not an IPA and cannot be installed on an iPhone or iPad.** Signed export must succeed; the app does not substitute an unsigned package when signing fails. It does not upload to App Store Connect, install on devices, or notarize macOS apps.
 
-**Windows:** x64 Windows with Microsoft Edge WebView2 Runtime and the Windows OpenSSH Client installed. VS Code is optional.
+For macOS, select ARM64 or Intel and a minimum OS version. iOS builds target **ARM64 devices**, not the simulator or Mac Catalyst; leave the minimum iOS version empty to use the project setting. A deployment target cannot make incompatible dependencies work on older systems.
 
-**Mac:** SSH Remote Login, Node.js 24, CMake, Ninja, and the toolchain required by your project. C/C++ needs a suitable compiler and SDK; Rust needs Cargo and the selected Apple target's standard library. Apple Command Line Tools or Xcode may be required. Zig is supported when available in the activated environment.
+## Prepare the Mac
 
-The selected minimum OS is a build setting, not a promise that every dependency supports it. ARM64 requires macOS 11.0 or later; Intel targets must be 10.12 or later. Compiler and dependency requirements may be newer. Targets are macOS only, not iOS or other Apple platforms.
+1. Enable **System Settings → General → Sharing → Remote Login** for the build account.
+2. Install full **Xcode**, launch it once, accept the license, and finish installing the required platform components. Select Xcode as the developer directory, not Command Line Tools.
+3. Install **Node.js 24** and provide a noninteractive `activate.zsh` that puts it on `PATH`. Xcode-only builds do **not** require CMake, Ninja, Cargo, or Zig.
+4. For signed iOS export, configure the project's team and signing on the Mac first. Use an `ExportOptions.plist` appropriate to that Xcode version and distribution method.
 
-## Set up the Mac once
+Check Xcode on the Mac:
 
-1. Enable **System Settings → General → Sharing → Remote Login**, allowing your build account.
-2. Ensure SSH reaches that account. For a VM, configure its host-to-guest SSH forwarding first.
-3. Make the build tools available through a noninteractive activation script.
+```zsh
+xcode-select -p
+xcodebuild -version
+xcodebuild -showsdks
+```
 
-Public defaults are `127.0.0.1:2222`, user `builder`, and DevKit directory `DevKit` relative to the Mac user's home. Change them in the app to match your machine. A separate physical Mac normally needs its own hostname or IP and SSH port.
+Public defaults are `127.0.0.1:2222`, user `builder`, and DevKit directory `DevKit` relative to the Mac user's home. Change them to your actual address and account. A physical Mac usually uses its own hostname/IP and port 22.
 
-Here is a minimal activation file for tools already installed on the Mac. It **does not overwrite** an existing file or install any tools:
+This optional example creates an activation file **only if it does not already exist**. It does not install tools:
 
 ```zsh
 mkdir -p "$HOME/DevKit"
-if [[ ! -e "$HOME/DevKit/activate.zsh" ]]; then
+if [[ ! -e "$HOME/DevKit/activate.zsh" && ! -L "$HOME/DevKit/activate.zsh" ]]; then
   cat > "$HOME/DevKit/activate.zsh" <<'ZSH'
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"
 ZSH
 fi
-/bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null; node --version; cmake --version; ninja --version; cargo --version'
+/bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null; node --version; xcrun --find xcodebuild'
 ```
 
-For Rust, install whichever target you will build. Run these on the Mac after activating its environment:
+Every SSH job sources this file with `/bin/zsh -f`. Do not put prompts, interactive shells, or installers in it. Existing shell startup files and global developer settings are not rewritten.
+
+## Build and package
+
+1. Run `VCMacRemoteBuilder.exe`, enter the connection settings, and click **检查连接** (Check connection). Compare a new host's fingerprint before accepting it. Password entry belongs to OpenSSH; the app does not store passwords.
+2. Choose the **folder containing your project**, then **上传清单** (Preview files). In settings, specify a relative `.xcworkspace` or `.xcodeproj` path if discovery is ambiguous.
+3. Select a shared **Scheme**, or leave it empty for automatic selection. Choose the output mode, configuration, and platform settings. For signed IPA, set the relative export-plist path; its default is `ExportOptions.plist`.
+4. Click **构建并打包** (Build and package). Logs stream to the window. After success, open the result folder for the returned archive, extracted files, and report.
+
+**载入示例** loads **BuildCheck**, a real Xcode project with a shared `BuildCheck` scheme and an Objective-C++/C++20 app. It selects `macapp` / Release. Switch to `ioscheck` to check its unsigned device build. The sample does not supply a signing team or distribution credentials for IPA export.
+
+CMake, Cargo, and standalone Ninja remain available. Their **Auto** mode checks `CMakeLists.txt`, `Cargo.toml`, then `build.ninja`; it does not select Xcode projects. For Rust macOS targets, activate the Mac environment and install the required standard libraries:
 
 ```zsh
-source "$HOME/DevKit/activate.zsh"
 rustup target add aarch64-apple-darwin
 rustup target add x86_64-apple-darwin
 ```
 
-The app sources `activate.zsh` for each SSH job using `/bin/zsh -f`; it does not change shell startup files. Keep this script noninteractive and free of password prompts.
+## Sync, results, and VS Code
 
-## Build a project
+Only build **trusted projects**: Xcode build phases and other build scripts execute under the Mac account. The separate build directory is not a security sandbox. Preview first; exclusions are not a complete secret scanner.
 
-1. Run `MacBuild.exe`, enter your SSH and DevKit settings, and choose **检查连接** (Check connection).
-2. For a new host, compare the SSH fingerprint with the Mac's host key before accepting it. Password prompts belong to Windows OpenSSH; the app does not store passwords. Key-only mode uses your existing SSH credentials.
-3. Choose a project folder, or select **载入示例** (Load example). Use **预览文件** to review the upload list.
-4. Choose the build system, architecture, minimum OS, and build configuration. Click **开始编译** (Build).
-5. Click **打开产物目录** (Open results) when the build finishes. It contains the archive, extracted files, and a result report; logs are saved separately beside the result.
+Sync sends changed files in full, preserves unchanged timestamps, and removes deleted source files from the dedicated mirror. It is not a watcher or block-delta transfer. Add UTF-8 `.macbuildignore` patterns for exclusions; `.gitignore` is not read and `!` reinclusion is unsupported. Source links/reparse points are rejected; use LF for shell scripts.
 
-Automatic detection checks the project root for `CMakeLists.txt`, then `Cargo.toml`, then `build.ninja`. Standalone Ninja rules must honor `CC`, `CXX`, or `MACBUILD_ARCH` for cross-architecture builds. The app verifies returned Mach-O files rather than assuming the rule used the requested target.
+Settings and workspace snapshots stay at `%LOCALAPPDATA%\WinMacBuild\Desktop` **for compatibility with earlier releases**. Default results are under its `Results` directory. Remote caches stay at `~/Library/Caches/WinMacBuild-v1`. Failed builds or transfers do not replace the last successful result. The tar archive preserves macOS links and permissions; Windows extraction skips links.
 
-Custom artifact paths are relative to the remote build directory. Use them when automatic discovery cannot identify the outputs you want. macOS executables will not run on Windows. The archive preserves macOS links and permissions; the Windows extraction skips symbolic links.
-
-## Source sync, storage, and trust
-
-Only run trusted projects: build scripts execute on the Mac under the SSH account. The remote work directory is isolated for organization, **not a security sandbox**.
-
-Common build directories, version-control data, and credential filenames are excluded. These filters are not a complete secret scanner and do not read `.gitignore`. Review the preview and add a UTF-8 `.macbuildignore` to the project for additional exclusions; glob patterns are supported, but `!` reinclusion is not. Source links and reparse points are rejected. Keep shell scripts in LF format.
-
-Sync runs before a build or when requested; it is not a background watcher. Changed files are transferred in full, not as block-level patches. Mac-side changes are not copied back to the source project.
-
-Settings, examples, logs, results, and workspace snapshots live under `%LOCALAPPDATA%\WinMacBuild\Desktop` unless you choose another result folder. Remote source and build caches live under `~/Library/Caches/WinMacBuild-v1`. A failed build or download does not replace the last successful result.
-
-The VS Code action creates a workspace outside your project without replacing `.vscode/tasks.json`. Each workspace uses a saved settings snapshot; reopen it from the app after changing targets or connection settings. Keep the executable at a stable path, or reopen the workspace from its new location.
+**用 VS Code 打开** creates a separate workspace with a settings snapshot and **Ctrl+Shift+B** task. It does not replace the project's `.vscode`. Reopen it from the app after changing settings or moving the EXE. After upgrading, review saved modes: an older Auto setting does not silently become Xcode mode.
 
 ## Build from source
 
-Use Windows x64 with the Rust MSVC toolchain and Visual Studio C++ Build Tools. The icon is embedded during compilation.
+Use Windows x64, the Rust MSVC toolchain, and Visual Studio C++ Build Tools. The icon is embedded at build time.
 
 ```powershell
 cargo build --release --locked
 ```
 
-The executable is `target\release\macbuild.exe`. To run the tests, open **Developer PowerShell for Visual Studio** with Node.js, CMake, Ninja, and Cargo on `PATH`:
+Output: `target\release\VCMacRemoteBuilder.exe`. For tests, use **Developer PowerShell for Visual Studio** with Node.js, CMake, Ninja, Cargo, and `tar` on `PATH`:
 
 ```powershell
 cargo test --release --locked -- --nocapture
 ```
 
-Tests include local worker-protocol and build fixtures; they do not require access to your Mac. Compilation and local tests alone do not prove a particular remote toolchain or project works.
+Local tests cover protocol and artifact checks; they do not prove a specific Mac SDK, signing identity, or distribution configuration works. Test those on your Mac before distributing an app.
+
+## Preview on the Mac
+
+Select the macOS app mode and the architecture of the build Mac. Click **在 Mac 上预览** (Preview on Mac). This creates a separate Debug build and asks the logged-in Mac desktop to launch it. Use the same account for the graphical session and SSH. The first 12 seconds of stdout and stderr are streamed to Windows. Interact with the app on the Mac; closing the log does not quit it. This runs trusted code, not a screen viewer, LLDB session or device installer. It does not replace apps in /Applications.
+
 
 ## License
 
-GNU General Public License, version 3. See [LICENSE](LICENSE). This repository retains the inherited GPLv3 licensing.
+[GNU GPL v3](LICENSE), `GPL-3.0-only`.

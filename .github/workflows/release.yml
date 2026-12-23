@@ -50,19 +50,32 @@ jobs:
           cargo build --release --locked
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory dist | Out-Null
-          Copy-Item -LiteralPath target/release/macbuild.exe -Destination dist/MacBuild.exe
-          $hash = (Get-FileHash -LiteralPath dist/MacBuild.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  MacBuild.exe" | Set-Content -Encoding ascii dist/MacBuild.exe.sha256
+          Copy-Item -LiteralPath target/release/VCMacRemoteBuilder.exe -Destination dist/VCMacRemoteBuilder.exe
+          $hash = (Get-FileHash -LiteralPath dist/VCMacRemoteBuilder.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  VCMacRemoteBuilder.exe" | Set-Content -Encoding ascii dist/VCMacRemoteBuilder.exe.sha256
           "SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: MacBuild-windows-x64
+          name: VCMacRemoteBuilder-windows-x64
           path: dist/
           if-no-files-found: error
 
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Package the example for Apple Silicon, Intel and unsigned iOS
+        run: |
+          xcodebuild -version
+          node --version
+          node .github/apple-test.cjs
+
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: [windows, apple]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -70,9 +83,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: MacBuild-windows-x64
+          name: VCMacRemoteBuilder-windows-x64
           path: dist
-      - name: Verify and publish MacBuild
+      - name: Verify and publish VCMacRemoteBuilder
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,17 +93,20 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          sha256sum -c MacBuild.exe.sha256
+          sha256sum -c VCMacRemoteBuilder.exe.sha256
           cat > notes.md <<'NOTES'
-          ## MacRemoteBuilder · Windows x64
-          Download **MacBuild.exe** to run the Windows client. No script bundle required.
-          Build macOS ARM64 or Intel targets over SSH, select a deployment version, and verify returned Mach-O binaries.
-          Includes CMake + Ninja, standalone Ninja, Cargo, incremental uploads and VS Code integration.
+          ## VCMacRemoteBuilder · V.Chord.Yu
+          Use **VCMacRemoteBuilder.exe** on Windows to build projects on your Mac over SSH.
+          Includes macOS APP + DMG, signed iOS IPA export, an unsigned device build check,
+          Mac desktop preview with startup logs, and CMake, Ninja, Cargo and VS Code integration.
+          Signing requires the appropriate project configuration and an Apple signing identity on your Mac.
 
           ## 中文
-          下载 **MacBuild.exe** 即可启动 Windows 客户端。支持在远端 Mac 上构建 ARM64 或 Intel 程序，分别设置最低 macOS 版本、增量同步并校验回传产物。
-          使用前请在「设置」中核对 SSH 账号和 DevKit 路径。仅面向 macOS 目标，不包含 iOS 签名与打包。
+          下载 **VCMacRemoteBuilder.exe**，在 Windows 开发，由远端 Mac 构建并打包。
+          支持 APP + DMG、签名 IPA 导出、iOS 未签名编译检查和 Mac 桌面预览。
+          在 Mac 上配置签名身份、描述文件和项目的导出选项后才能生成签名 IPA。未签名 ZIP 不可直接安装。
+          VC 取自作者的网名 V.Chord.Yu。
 
-          [English](https://github.com/cuianyu210/MacRemoteBuilder/blob/main/README.md) · [简体中文](https://github.com/cuianyu210/MacRemoteBuilder/blob/main/README.zh-CN.md)
+          [English](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/main/README.md) · [简体中文](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/main/README.zh-CN.md)
           NOTES
-          gh release create "$VERSION" MacBuild.exe MacBuild.exe.sha256 --verify-tag --title "MacRemoteBuilder $VERSION" --notes-file notes.md
+          gh release create "$VERSION" VCMacRemoteBuilder.exe VCMacRemoteBuilder.exe.sha256 --verify-tag --title "VCMacRemoteBuilder $VERSION" --notes-file notes.md

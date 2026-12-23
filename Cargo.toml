@@ -1,10 +1,15 @@
 [package]
-name = "macbuild"
-version = "1.1.0"
+name = "vcmacremotebuilder"
+authors = ["V.Chord.Yu"]
+version = "1.2.0"
 license = "GPL-3.0-only"
-repository = "https://github.com/cuianyu210/MacRemoteBuilder"
-description = "Build macOS projects from a Windows desktop over SSH"
+repository = "https://github.com/cuianyu210/VCMacRemoteBuilder"
+description = "Build and package macOS and iOS projects from Windows over SSH"
 edition = "2021"
+
+[[bin]]
+name = "VCMacRemoteBuilder"
+path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"

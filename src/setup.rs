@@ -19,33 +19,20 @@ pub fn save(path: &Path, c: &Config) -> Result<()> {
     Ok(())
 }
 pub fn sample(base: &Path) -> Result<String> {
-    let dir = base.join("Example");
-    let files: &[(&str, &[u8])] = &[
-        (
-            "CMakeLists.txt",
-            include_bytes!("../assets/example/CMakeLists.txt"),
-        ),
-        ("main.cpp", include_bytes!("../assets/example/main.cpp")),
-        ("Cargo.toml", include_bytes!("../assets/example/Cargo.toml")),
-        ("Cargo.lock", include_bytes!("../assets/example/Cargo.lock")),
-        (
-            "src/main.rs",
-            include_bytes!("../assets/example/src/main.rs"),
-        ),
-        (
-            "build.ninja",
-            include_bytes!("../assets/example/build.ninja"),
-        ),
-        (
-            "generate.cjs",
-            include_bytes!("../assets/example/generate.cjs"),
-        ),
-        ("hello.in", include_bytes!("../assets/example/hello.in")),
+    let dir = base.join("BuildCheck-1.2");
+    let files: &[(&str,&[u8])] = &[
+        ("BuildCheck.mm",include_bytes!("../assets/BuildCheck/BuildCheck.mm")),
+        ("Info.plist",include_bytes!("../assets/BuildCheck/Info.plist")),
+        ("BuildCheck.xcodeproj/project.pbxproj",include_bytes!("../assets/BuildCheck/BuildCheck.xcodeproj/project.pbxproj")),
+        ("BuildCheck.xcodeproj/xcshareddata/xcschemes/BuildCheck.xcscheme",include_bytes!("../assets/BuildCheck/BuildCheck.xcodeproj/xcshareddata/xcschemes/BuildCheck.xcscheme")),
     ];
     if !dir.exists() {
         fs::create_dir_all(base)?;
         let tmp = tempfile::Builder::new().prefix("demo-").tempdir_in(base)?;
-        fs::create_dir(tmp.path().join("src"))?;
+        fs::create_dir_all(
+            tmp.path()
+                .join("BuildCheck.xcodeproj/xcshareddata/xcschemes"),
+        )?;
         for (name, bytes) in files {
             fs::write(tmp.path().join(name), bytes)?;
         }
@@ -69,9 +56,9 @@ pub fn open_vscode(base: &Path, c: &Config) -> Result<String> {
     let id = format!("{:x}", Sha256::digest(c.project.to_lowercase().as_bytes()))[..20].to_string();
     let d = base.join("Workspaces");
     fs::create_dir_all(&d)?;
-    let file = d.join(format!("MacBuild-{id}.code-workspace"));
+    let file = d.join(format!("VCMacRemoteBuilder-{id}.code-workspace"));
     let cmd = env::current_exe()?;
-    let task = json!({"label":"MacBuild: 远程编译并取回","type":"process","command":cmd,
+    let task = json!({"label":"VCMacRemoteBuilder: 远程编译并取回","type":"process","command":cmd,
         "args":["--task",id],"problemMatcher":[],"group":{"kind":"build","isDefault":true},
         "presentation":{"reveal":"always","panel":"dedicated","focus":true},"runOptions":{"instanceLimit":1}});
     let mut ws = json!({"folders":[{"path":c.project}],"tasks":{"version":"2.0.0","tasks":[task]}});
@@ -86,7 +73,7 @@ pub fn open_vscode(base: &Path, c: &Config) -> Result<String> {
         if exe_changed {
             ws["tasks"]["tasks"][0]["command"] = json!(cmd);
             let bak = d.join(format!(
-                "MacBuild-{id}-{}.bak",
+                "VCMacRemoteBuilder-{id}-{}.bak",
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)?
                     .as_nanos()

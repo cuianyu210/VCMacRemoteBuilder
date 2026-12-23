@@ -108,8 +108,9 @@ function acquire(root) {
 async function main() {
   process.umask(0o077);
   const o=readRequest();
-  if (!/^p-[a-f0-9]{20}$/.test(o.id) || !['cmake','ninja','cargo'].includes(o.kind) ||
-      !['Debug','Release'].includes(o.profile) || !['build','sync','retire'].includes(o.action)) fail('Bad request');
+  if (!/^p-[a-f0-9]{20}$/.test(o.id) || !['cmake','ninja','cargo','macapp','ios','ioscheck'].includes(o.kind) ||
+      !['Debug','Release'].includes(o.profile) || !['build','sync','retire','preview'].includes(o.action)) fail('Bad request');
+  if(o.action==='preview' && (o.kind!=='macapp'||o.profile!=='Debug')) fail('Invalid preview mode');
   const library=directory(join(os.homedir(),'Library'));
   const cache=directory(join(library,'Caches'));
   const base=directory(join(cache,'WinMacBuild-v1'));
@@ -134,10 +135,14 @@ async function main() {
     tmp=fs.mkdtempSync(join(root,'.job-'));
     syncFiles(root,source,o.files,tmp);
     if (o.action==='sync') { msg({type:'synced',path:source}); return; }
-    const spec=targetSpec(o.targetArch,o.minOS);
-    const build=fs.realpathSync(directory(join(root,o.kind+'-'+o.profile+'-'+spec.tag)));
-    const targetFlags=process.platform==='darwin'?prepareMacTarget({spec,kind:o.kind,root,log}):undefined;
-    const outputs=await runBuild({...o,source,build,log,targetFlags});
+    const apple=['macapp','ios','ioscheck'].includes(o.kind);
+    const mobile=o.kind==='ios'||o.kind==='ioscheck';
+    if(mobile && o.iosMin) abVersion(o.iosMin,'最低 iOS 版本');
+    const spec=mobile?{tag:'arm64-iOS'+(o.iosMin||'project'),arch:'arm64',minOS:o.iosMin||''}:targetSpec(o.targetArch,o.minOS);
+    const identity=apple?'-'+crypto.createHash('sha256').update(JSON.stringify([o.projectFile,o.scheme])).digest('hex').slice(0,12):'';
+    const build=fs.realpathSync(directory(join(root,o.kind+'-'+o.profile+'-'+spec.tag+identity)));
+    const targetFlags=!apple&&process.platform==='darwin'?prepareMacTarget({spec,kind:o.kind,root,log}):undefined;
+    const outputs=apple?await runApple({...o,source,build,log}):await runBuild({...o,source,build,log,targetFlags});
     const names=outputs.map(f=>{
       const rel=path.relative(build,f);
       if (!rel || rel==='..' || rel.startsWith('..'+path.sep) || path.isAbsolute(rel)) fail('Artifact is outside target directory: '+f);
@@ -150,7 +155,7 @@ async function main() {
     if (res.error) throw res.error;
     if (res.status!==0) fail('tar failed (exit='+res.status+')');
     const sha256=digest(archive);
-    msg({type:'archive',size:fs.statSync(archive).size,sha256,names,platform:process.platform,hostArch:process.arch,arch:spec.arch,minOS:spec.minOS,build});
+    msg({type:'archive',size:fs.statSync(archive).size,sha256,names,platform:process.platform,targetPlatform:mobile?'iOS':'macOS',kind:o.kind,hostArch:process.arch,arch:spec.arch,minOS:spec.minOS,build});
     if(digest(archive,true)!==sha256) fail('Archive changed during transfer');
   } finally {
     try { if(tmp) fs.rmSync(tmp,{recursive:true,force:true}); } finally { fs.unlinkSync(lock); }
@@ -158,6 +163,6 @@ async function main() {
 }
 main().catch(e=>{
   process.exitCode=1;
-  log('[MacBuild] '+e.message+'\n');
+  log('[VCMacRemoteBuilder] '+e.message+'\n');
   msg({type:'error',message:e.message});
 });

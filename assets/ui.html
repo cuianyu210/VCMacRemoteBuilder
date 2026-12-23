@@ -2,7 +2,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>MacBuild</title>
+<title>VCMacRemoteBuilder</title>
 <style>
 :root{color-scheme:light;--ink:#172239;--sub:#65748e;--edge:#dce3ee;--blue:#265fe6;--sans:"Segoe UI Variable","Microsoft YaHei UI","Microsoft YaHei",sans-serif;--mono:Consolas,"Cascadia Mono","Microsoft YaHei UI",monospace}
 *{box-sizing:border-box}
@@ -22,6 +22,7 @@ header{display:flex;align-items:center;height:75px;flex-shrink:0;gap:12px;backgr
 .logo{width:38px;height:38px;background:linear-gradient(135deg,#4c9bff,#2446ea);border-radius:11px;box-shadow:0 2px 5px #255bec28}
 .logo svg{width:100%;height:100%}
 .brand{font-size:23px;letter-spacing:-.8px;font-weight:680}
+.identity{min-width:0}.identity .brand{font-size:20px;letter-spacing:-.65px}.credit{font-size:11px;color:var(--sub);margin-top:3px;letter-spacing:.3px}
 .server{border-right:1px solid var(--edge);padding-right:18px;margin-right:4px;gap:8px;min-width:0}
 .server div{min-width:0}.server svg{width:19px;height:19px;color:var(--sub)}
 #hostline{font:14px var(--mono);max-width:min(31vw,350px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text}
@@ -101,9 +102,19 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 #minos{font-family:var(--mono);font-size:15px}
 #minos.invalid{border-color:#c93f4a;background:#fff7f7}
 #targetError{margin-top:6px;color:#b22c38;font-size:12px}
+.mode-note{font-size:12px;line-height:1.6;color:var(--sub);padding:9px 11px;background:#f5f8fd;border:1px solid #e4ebf6;border-radius:8px}
+.mode-note strong{display:block;color:#34577f;font-weight:600;margin-bottom:2px}
+.mode-note.warning{background:#fff9ed;border-color:#f0deb9;color:#826233}.mode-note.warning strong{color:#875b18}
+.smallhint{font-size:11px;color:var(--sub);line-height:1.5;margin-top:5px}
+.form-section{padding-top:12px;border-top:1px solid var(--edge);display:flex;flex-direction:column;gap:12px}
+.form-section h3{color:#34577f}.form-section .hint{margin:0}
+#iosmin{font-family:var(--mono)}#iosmin.invalid{border-color:#c93f4a;background:#fff7f7}
 @media(max-width:900px){.left{padding:15px}.target{gap:8px}.target label{font-size:12px}}
 @media(max-height:675px){.left{gap:8px;padding-top:12px;padding-bottom:12px}#pick{height:74px;gap:1px}#pick svg{height:21px}#minos,#arch,#kind{height:34px;padding-top:5px;padding-bottom:5px}label{margin-bottom:4px}.seg button{height:27px}#runbox{padding-top:0}#vscode{height:26px}}
 @media(max-height:600px){.left{gap:7px}#pick{height:60px}#pick svg{display:none}#build{height:36px}#minos,#arch,#kind{height:31px}#vscode{height:24px}}
+@media(max-width:900px){.identity .brand{font-size:17px}.credit{font-size:10px}.server{max-width:185px}#hostline{max-width:155px}}
+.shortcuts{display:flex;gap:4px;margin-top:6px}.shortcuts #preview,.shortcuts #vscode{height:33px;border:0;font-size:12px;flex:1;gap:4px;margin:0;padding:0 3px;min-width:0}.shortcuts #preview{background:#eef4ff;color:#1958cf}.shortcuts #preview:hover{background:#dbe8ff}
+@media(min-height:676px) and (max-height:770px){.left{gap:9px;padding-top:13px;padding-bottom:13px}#pick{height:72px;gap:3px}#pick svg{width:21px;height:21px}.smallhint{margin-top:2px}label{margin-bottom:4px}.left input,.left select{height:34px;padding-top:4px;padding-bottom:4px}.seg button{height:27px}}
 </style>
 </head><body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -111,15 +122,15 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.6-2 .9-2.5-.9-2 3.5 2 2.1v3.6l-2 2.1 2 3.5 2.5-.9 2 .9L10 22h4l.7-2.6 2-.9 2.5.9 2-3.5-2-2.1v-3.6l2-2.1-2-3.5-2.5.9-2-.9L14 2z"/><circle cx="12" cy="12" r="3.4"/></symbol>
 <symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18V5a1.5 1.5 0 0 1 1.5-1.5h5.5l2.6 3H19q2 0 2 2V10M3 20h16q1.2 0 1.5-1.3l2-7A1.4 1.4 0 0 0 21 10H6l-3.5 9q0 1 .5 1Z"/></symbol>
 <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
-<symbol id="sync" viewBox="0 0 24 24"><path d="M4 9a8.3 8.3 0 0 1 14.5-3L21 9m0-6v6h-6M20 15a8.3 8.3 0 0 1-14.5 3L3 15m0 6v-6h6"/></symbol>
+<symbol id="icon-sync" viewBox="0 0 24 24"><path d="M4 9a8.3 8.3 0 0 1 14.5-3L21 9m0-6v6h-6M20 15a8.3 8.3 0 0 1-14.5 3L3 15m0 6v-6h6"/></symbol>
 <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h8"/></symbol>
-<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10q0 2 2 2h1"/></symbol>
+<symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10q0 2 2 2h1"/></symbol>
 <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7"/></symbol>
 <symbol id="plug" viewBox="0 0 24 24"><path d="m10 13 4-4m-7 2-2.5 2.5a4.2 4.2 0 0 0 6 6L13 17m4-4 2.5-2.5a4.2 4.2 0 1 0-6-6L11 7"/></symbol>
 </svg>
 <header>
 <div class="logo"><svg viewBox="0 0 64 64" style="stroke-width:6"><path d="M17 20l12 11-12 11" stroke="#fff"/><path d="M34 43h13" stroke="#9af9e9"/><path d="M37 18h9" stroke="#c8e5ff" stroke-width="4.5"/></svg></div>
-<div class="brand">MacBuild</div>
+<div class="identity"><div class="brand">VCMacRemoteBuilder</div><div class="credit">Windows 编辑 · Mac 构建 &nbsp; / &nbsp; V.Chord.Yu</div></div>
 <div class="gap"></div>
 <div class="row server"><svg><use href="#monitor"/></svg><div><div id="hostline">Mac</div><div id="connection">尚未检查</div></div></div>
 <button id="doctor" data-lock><svg><use href="#plug"/></svg>检查连接</button>
@@ -127,24 +138,29 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 </header>
 <main>
 <section class="left panel">
-<div class="row"><h2>构建项目</h2><div class="gap"></div><button class="text" id="sample" data-lock>载入示例</button></div>
+<div class="row"><h2>构建与打包</h2><div class="gap"></div><button class="text" id="sample" data-lock>载入示例</button></div>
 <button id="pick" data-lock><svg><use href="#folder"/></svg><strong id="project">选择项目文件夹</strong><span id="projectPath">或将文件夹拖到窗口中</span></button>
-<div><label for="kind">构建方式</label><select id="kind" data-lock><option value="auto">自动识别</option><option value="cmake">CMake + Ninja</option><option value="cargo">Cargo · Rust</option><option value="ninja">独立 Ninja</option></select></div>
-<div>
+<div><label for="kind">交付类型</label><select id="kind" data-lock><optgroup label="Xcode 应用构建"><option value="macapp">macOS 应用 · .app + DMG</option><option value="ios">iOS 应用 · 签名 IPA</option><option value="ioscheck">iOS 编译检查 · 未签名 .app + ZIP</option></optgroup><optgroup label="通用工程构建"><option value="auto">自动识别 · CMake / Cargo / Ninja</option><option value="cmake">CMake + Ninja</option><option value="cargo">Cargo · Rust</option><option value="ninja">独立 Ninja</option></optgroup></select></div>
+<div class="mode-note" id="modeNote"><strong id="modeTitle">macOS 应用</strong><span id="modeDetail">在 Mac 上通过 Xcode 构建，取回 .app 与 DMG。</span></div>
+<div id="schemeBox"><label for="scheme">Xcode Scheme</label><input id="scheme" autocomplete="off" placeholder="留空自动选择" data-lock><p class="smallhint">工程路径与导出设置可在右上角「设置」中填写。</p></div>
+<div id="macTarget">
 <div class="target">
 <div><label for="arch">目标架构</label><select id="arch" data-lock><option value="arm64">Apple 芯片 · ARM64</option><option value="x86_64">Intel · x86_64</option></select></div>
 <div><label for="minos">最低 macOS 版本</label><input id="minos" list="releases" autocomplete="off" inputmode="decimal" maxlength="8" placeholder="13.0" data-lock title="填写目标 Mac 需要支持的最低版本，例如 13.0 或 14.4。"></div>
 <datalist id="releases"><option value="10.15"><option value="11.0"><option value="12.0"><option value="13.0"><option value="14.0"><option value="15.0"><option value="26.0"></datalist>
 </div>
+</div>
+<div id="iosTarget" hidden><label for="iosmin">最低 iOS 版本</label><input id="iosmin" autocomplete="off" inputmode="decimal" maxlength="8" placeholder="留空使用项目设置" data-lock><p class="smallhint">设备构建，不是 iOS 模拟器。</p></div>
+<div>
 <p hidden id="targetError" role="alert"></p>
 </div>
 <div><label>构建配置</label><div class="seg"><button data-lock id="Debug" class="sel">Debug</button><button data-lock id="Release">Release</button></div></div>
-<div class="row duo"><button id="list" data-lock><svg><use href="#eye"/></svg>预览文件</button><button id="sync" data-lock><svg><use href="#sync"/></svg>仅同步</button></div>
+<div class="row duo"><button id="list" data-lock><svg><use href="#eye"/></svg>上传清单</button><button id="sync" data-lock><svg><use href="#icon-sync"/></svg>仅同步</button></div>
 <div id="runbox"><button class="primary" id="build"><svg viewBox="0 0 24 24" id="play"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg><span id="buildtext">开始编译</span></button>
-<button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div>
+<div class="row shortcuts"><button id="preview" title="按 Debug 配置构建，在 Mac 桌面打开应用并回传 12 秒启动日志" data-lock><svg><use href="#monitor"/></svg>在 Mac 上预览</button><button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div></div>
 </section>
 <section class="console panel" id="console"><div class="row bar"><svg><use href="#terminal"/></svg><h3>构建日志</h3><div class="gap"></div>
-<button class="text" title="复制日志" id="copy"><svg><use href="#copy"/></svg>复制</button>
+<button class="text" title="复制日志" id="copy"><svg><use href="#icon-copy"/></svg>复制</button>
 <button class="text" title="清空日志" id="clear"><svg><use href="#trash"/></svg>清空</button></div>
 <div id="strip"></div>
 <div class="screen">
@@ -156,13 +172,13 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <path d="M88 52h38m-6-5 6 5-6 5" stroke="#70a3ec" stroke-dasharray="3 5"/><path d="m120 47 6 5-6 5" stroke="#70a3ec"/>
 <g stroke="#6bdbcd" stroke-width="2"><path d="m168 20 30 16v33l-30 17-30-17V36z" fill="#1b3542"/><path d="m138 36 30 17 30-17m-30 17v33m-15-58 30 17v11"/></g>
 </svg>
-<strong id="hintTitle">等待选择项目</strong><p id="hint">选择本地项目，或载入示例试一试。<br>编译日志和产物路径会显示在这里。</p>
+<strong id="hintTitle">把应用交给 Mac 构建</strong><p id="hint">选择 Xcode 项目所在文件夹，或载入示例。<br>从源码同步到应用打包，日志都在这里。</p>
 </div>
 <pre id="log" hidden></pre>
 </div>
 <div class="row line"><i class="led"></i><span id="state" role="status">就绪</span><span id="time"></span><div class="gap"></div><button class="text" id="outputs"><svg><use href="#folder"/></svg>打开产物目录</button></div>
 </section></main>
-<footer class="row"><svg><use href="#sync"/></svg><span id="summary">编译前增量同步 · 成功后自动取回</span><div class="gap"></div><kbd>Ctrl + Shift + B</kbd><span>开始编译</span></footer>
+<footer class="row"><svg><use href="#icon-sync"/></svg><span id="summary">构建前增量同步 · 成功后自动取回</span><div class="gap"></div><kbd>Ctrl + Shift + B</kbd><span>构建与打包</span></footer>
 <dialog id="modal">
 <form id="form">
 <div class="row"><h2>构建设置</h2><div class="gap"></div><button id="close" type="button" title="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
@@ -170,17 +186,30 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <div style="width:138px"><label for="user">Mac 用户名</label><input id="user" required pattern="[A-Za-z0-9._\-]+"></div></div>
 <div><label for="devkit">DevKit 目录（相对于 Mac 用户主目录）</label><input id="devkit" required></div>
 <div><label for="output">Windows 产物目录</label><div class="row"><input id="output" placeholder="默认存放在本地应用数据目录"><button type="button" id="chooseOutput">浏览</button></div></div>
+<div class="form-section" id="xcodeSettings"><h3>Xcode 项目</h3><div><label for="projectFile">工程或工作区路径（相对于项目目录）</label><input id="projectFile" placeholder="留空查找 .xcworkspace / .xcodeproj" autocomplete="off"></div><div id="exportBox"><label for="exportPlist">IPA 导出配置（相对于项目目录）</label><input id="exportPlist" placeholder="ExportOptions.plist" autocomplete="off"><p class="hint">签名 IPA 需要项目的签名团队、证书及匹配的导出配置；程序不会创建或替换签名身份。</p></div><p class="hint" id="xcodeRequirements">Mac 需要完整 Xcode，并已完成许可与首次启动设置。仅有 Command Line Tools 不能完成 Xcode 应用打包。</p></div>
 <div class="row"><div class="gap"><label for="artifacts">指定产物（留空自动识别）</label><input id="artifacts" placeholder="如 bin/demo; lib/libdemo.a"></div><div style="width:110px"><label for="jobs">并行任务数</label><input id="jobs" type="number" min="1" max="128" required></div></div>
 <div><label class="row" id="keyline"><input type="checkbox" id="batch">仅使用已配置的密钥，不弹出登录窗口</label>
-<p class="hint">默认由 Windows OpenSSH 提示登录，MacBuild 不保存密码。<br>新主机请先点「检查连接」并核对指纹。</p></div>
+<p class="hint">默认由 Windows OpenSSH 提示登录，VCMacRemoteBuilder 不保存密码。<br>新主机请先点「检查连接」并核对指纹。</p></div>
 <div class="row"><button type="button" class="text" id="defaults">恢复默认设置</button><div class="gap"></div><button type="submit" class="primary">保存设置</button></div>
 </form></dialog>
 <div id="toast" hidden></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),post=(op,data={})=>window.ipc.postMessage(JSON.stringify({op,...data}));
-let cfg,active='',start=0,timer,test=false,history='',toastId,raw='';
-const labels={doctor:'检查连接',list:'预览文件',sync:'同步源码',build:'远程编译'};
+let cfg,active='',start=0,timer,test=false,toastId,raw='',pendingSample=false;
+const labels={doctor:'检查连接',list:'预览文件',sync:'同步源码',build:'构建与打包',preview:'Mac 上预览'};
+const modes={
+ macapp:{title:'macOS 应用 · APP + DMG',detail:'通过 Xcode 构建 macOS 应用，打包为 .app 和 DMG 后自动取回。',xcode:true},
+ ios:{title:'iOS 应用 · 签名 IPA',detail:'通过 Xcode 归档并导出签名 IPA。需要有效的签名配置和 ExportOptions.plist。',xcode:true,ios:true},
+ ioscheck:{title:'iOS 编译检查 · 未签名',detail:'输出设备用 .app 和 ZIP，仅验证编译。未签名产物不能安装到 iPhone 或 iPad。',xcode:true,ios:true,warning:true},
+ auto:{title:'自动识别通用工程',detail:'依次识别 CMakeLists.txt、Cargo.toml、build.ninja；不会自动选择 Xcode 项目。'},
+ cmake:{title:'CMake + Ninja',detail:'使用独立构建目录编译，自动识别并取回目标产物。'},
+ cargo:{title:'Cargo · Rust',detail:'构建 Cargo workspace，自动取回工作区的可执行文件和库。'},
+ ninja:{title:'独立 Ninja',detail:'运行项目中的 build.ninja。自定义规则需使用目标架构和部署版本设置。'}
+};
+function normalize(c){return {...c,kind:modes[c.kind]?c.kind:'macapp',scheme:c.scheme??'',project_file:c.project_file??'',export_plist:c.export_plist??'ExportOptions.plist',ios_min:c.ios_min??'',artifacts:c.artifacts??[],arch:c.arch??'x86_64',min_os:c.min_os??'13.0'}}
+function mode(){return modes[cfg.kind]||modes.macapp}
+function idleButton(){return mode().xcode?'构建并打包':'开始编译'}
 function toast(s){clearTimeout(toastId);$('toast').textContent=s;$('toast').hidden=false;toastId=setTimeout(()=>$('toast').hidden=true,3300)}
 function status(s,mode=''){$('state').textContent=s;$('console').className='console panel '+mode}
 function connect(s,mode=''){$('connection').textContent=s;$('connection').className=mode}
@@ -188,7 +217,7 @@ function elapsed(n){$('time').textContent=n.toFixed(1)+' s'}
 function lock(a){
  active=a; document.querySelectorAll('[data-lock]').forEach(x=>x.disabled=!!a);
  $('build').classList.toggle('stop',!!a);$('build').disabled=false;
- $('play').style.display=a?'none':'block';$('buildtext').textContent=a?'取消任务':'开始编译';
+ $('play').style.display=a?'none':'block';$('buildtext').textContent=a?'取消任务':idleButton();
  clearInterval(timer);if(a){start=performance.now();elapsed(0);timer=setInterval(()=>elapsed((performance.now()-start)/1000),200)}
 }
 function clearLog(){raw='';$('log').replaceChildren();$('log').hidden=true;$('blank').hidden=false}
@@ -211,29 +240,43 @@ function render(){
  const p=cfg.project;
  $('pick').classList.toggle('filled',!!p);$('pick').title=p||'浏览项目文件夹';$('project').textContent=p?p.split(/[\\/]/).filter(Boolean).pop():'选择项目文件夹';
  $('projectPath').textContent=p?'\u200e'+p+'\u200e':'或将文件夹拖到窗口中';
- $('hintTitle').textContent=p?'已选择项目':'等待选择项目';
- if(p)$('hint').textContent='点击「开始编译」，或先预览将要上传的文件。';
- $('arch').value=cfg.arch;$('minos').value=cfg.min_os;target();
+ $('hintTitle').textContent=p?'项目已就绪':'把应用交给 Mac 构建';
+ $('hint').textContent=p?'先预览将要上传的源码，再开始构建。产物会在成功后自动取回。':'选择项目所在文件夹，或载入示例。从源码同步到应用打包，日志都在这里。';
+ $('arch').value=cfg.arch;$('minos').value=cfg.min_os;$('iosmin').value=cfg.ios_min;$('scheme').value=cfg.scheme;
+ modeUI();target();
+}
+function modeUI(){
+ const m=mode();
+ $('preview').hidden=cfg.kind!=='macapp';$('macTarget').hidden=!!m.ios;$('iosTarget').hidden=!m.ios;$('schemeBox').hidden=!m.xcode;
+ $('modeTitle').textContent=m.title;$('modeDetail').textContent=m.detail;$('modeNote').classList.toggle('warning',!!m.warning);
+ $('xcodeSettings').hidden=!m.xcode;$('exportBox').hidden=cfg.kind!=='ios';
+ $('artifacts').disabled=!!m.xcode;$('artifacts').placeholder=m.xcode?'Xcode 模式自动收集应用与安装包':'如 bin/demo; lib/libdemo.a';
+ if(!active)$('buildtext').textContent=idleButton();
 }
 function target(){
  const v=$('minos').value.trim(),a=$('arch').value;
  const canon=/^[1-9]\d?$/.test(v)?v+'.0':v;
  cfg.arch=a;cfg.min_os=canon;
+ const iv=$('iosmin').value.trim(),icanon=/^[1-9]\d?$/.test(iv)?iv+'.0':iv;
+ cfg.ios_min=icanon;cfg.scheme=$('scheme').value.trim();
  const [major,minor]=canon.split('.').map(Number);
  let problem='';
- if(!/^[1-9]\d?\.(?:0|[1-9]\d?)(?:\.(?:0|[1-9]\d?))?$/.test(canon))problem='请填写系统版本，例如 13.0 或 14.4.1。';
+ if(mode().ios){if(icanon&&!/^[1-9]\d?\.(?:0|[1-9]\d?)(?:\.(?:0|[1-9]\d?))?$/.test(icanon))problem='请填写 iOS 版本，例如 16.0；留空则使用项目设置。'}
+ else if(!/^[1-9]\d?\.(?:0|[1-9]\d?)(?:\.(?:0|[1-9]\d?))?$/.test(canon))problem='请填写 macOS 版本，例如 13.0 或 14.4.1。';
  else if(a==='arm64' && major<11)problem='Apple 芯片需要 macOS 11.0 或更高版本。';
  else if(major<10 || (major===10 && minor<12))problem='该工具链最低支持设置为 macOS 10.12。';
  $('targetError').hidden=!problem;$('targetError').textContent=problem;
- $('minos').classList.toggle('invalid',!!problem);
- $('summary').textContent=problem?'请检查目标版本':('macOS '+canon+'+  ·  '+(a==='arm64'?'ARM64':'Intel x86_64')+'  ·  '+cfg.jobs+' 路并行  ·  增量同步');
+ $('minos').classList.toggle('invalid',!!problem&&!mode().ios);$('iosmin').classList.toggle('invalid',!!problem&&!!mode().ios);
+ const system=mode().ios?('iOS '+(icanon?icanon+'+':'项目设置')+' · ARM64 设备'):('macOS '+canon+'+ · '+(a==='arm64'?'ARM64':'Intel x86_64'));
+ $('summary').textContent=problem?'请检查目标版本':(system+' · '+cfg.jobs+' 路并行 · 增量同步');
  return !problem;
 }
 $('arch').onchange=target;$('minos').oninput=target;
 $('minos').onblur=()=>{if(target())$('minos').value=cfg.min_os};
+$('iosmin').oninput=target;$('iosmin').onblur=()=>{if(target())$('iosmin').value=cfg.ios_min};$('scheme').oninput=target;
 function run(a){
  if(active||!cfg)return;
- if(a!=='doctor'&&!target()){$('minos').focus();return}
+ if(a!=='doctor'&&!target()){$(mode().ios?'iosmin':'minos').focus();return}
  if(a!=='doctor'&&!cfg.project){toast('请先选择项目文件夹，也可以载入示例。');return}
  clearLog();lock(a);status(labels[a]+'中','busy');append('› '+labels[a]+'\n','info');
  if(a!=='list'){
@@ -242,24 +285,26 @@ function run(a){
  }
  post('run',{cfg,action:a})
 }
-function fill(c){for(const k of ['host','user','port','devkit','jobs','output'])$(k).value=c[k];$('artifacts').value=c.artifacts.join('; ');$('batch').checked=c.batch}
+function fill(c){for(const k of ['host','user','port','devkit','jobs','output'])$(k).value=c[k];$('artifacts').value=c.artifacts.join('; ');$('batch').checked=c.batch;$('projectFile').value=c.project_file??'';$('exportPlist').value=c.export_plist??'ExportOptions.plist';modeUI()}
 $('pick').onclick=()=>post('choose');
-$('sample').onclick=()=>post('sample');
+$('sample').onclick=()=>{pendingSample=true;post('sample')};
 $('outputs').onclick=()=>post('results');
-$('vscode').onclick=()=>{if(!target())return $('minos').focus();cfg.project?post('vscode',{cfg}):toast('请先选择项目')};
+$('vscode').onclick=()=>{if(!target())return $(mode().ios?'iosmin':'minos').focus();cfg.project?post('vscode',{cfg}):toast('请先选择项目')};
 $('settings').onclick=()=>{fill(cfg);$('modal').showModal()};
 $('chooseOutput').onclick=()=>post('output');$('close').onclick=()=>$('modal').close();
-$('defaults').onclick=()=>fill({host:'127.0.0.1',port:2222,user:'builder',devkit:'DevKit',batch:false,output:'',artifacts:[],jobs:6});
+$('defaults').onclick=()=>fill({host:'127.0.0.1',port:2222,user:'builder',devkit:'DevKit',batch:false,output:'',artifacts:[],jobs:6,project_file:'',export_plist:'ExportOptions.plist'});
 $('form').onsubmit=e=>{
  e.preventDefault();
  for(const k of ['host','user','devkit','output'])cfg[k]=$(k).value.trim();
  for(const k of ['port','jobs'])cfg[k]=Number($(k).value);
  cfg.artifacts=$('artifacts').value.split(/[;；]/).map(x=>x.trim()).filter(Boolean);cfg.batch=$('batch').checked;
+ cfg.project_file=$('projectFile').value.trim();cfg.export_plist=$('exportPlist').value.trim()||'ExportOptions.plist';
  render();connect('尚未检查');post('save',{cfg})
 };
-$('kind').onchange=e=>{cfg.kind=e.target.value};
+$('kind').onchange=e=>{cfg.kind=e.target.value;modeUI();target()};
 for(const id of ['Debug','Release'])$(id).onclick=()=>{cfg.profile=id;render()};
 for(const a of ['list','doctor','sync'])$(a).onclick=()=>run(a);
+$('preview').onclick=()=>run('preview');
 $('build').onclick=()=>{if(active){post('cancel');$('build').disabled=true;$('buildtext').textContent='正在取消…';return}run('build')};
 $('copy').onclick=async()=>{if(!raw)return toast('暂无日志');try{await navigator.clipboard.writeText(raw);toast('已复制日志')}catch{
  const a=document.createElement('textarea');a.value=raw;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?'已复制日志':'请选中日志，按 Ctrl+C 复制')
@@ -268,22 +313,27 @@ $('clear').onclick=clearLog;
 window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!$('modal').open){e.preventDefault();run('build')}});
 window.receive=m=>{
  switch(m.op){
- case 'init':cfg=m.cfg;test=m.test;render();if(test)$('sample').click();break;
- case 'project':if(cfg.project!==m.path){cfg.project=m.path;cfg.kind='auto';cfg.artifacts=[];clearLog();$('time').textContent='';status('就绪')};render();if(test){
+ case 'init':cfg=normalize(m.cfg);test=m.test;render();if(test)$('sample').click();break;
+ case 'project':{
+ const sample=pendingSample;pendingSample=false;
+ if(cfg.project!==m.path||sample){cfg.project=m.path;cfg.artifacts=[];clearLog();$('time').textContent='';status('就绪')}
+ if(sample){cfg.kind='macapp';cfg.profile='Release';cfg.scheme='';cfg.project_file='';cfg.ios_min='';cfg.export_plist='ExportOptions.plist'}
+ render();if(test){
     $('arch').value='arm64';$('minos').value='10.15';if(target())return post('verified',{ok:false});
     $('minos').value='13';if(!target()||cfg.min_os!=='13.0')return post('verified',{ok:false});$('list').click()
- }break;
+ }break;}
  case 'output':$('output').value=m.path;break;
  case 'saved':$('modal').close();toast('设置已保存');break;
  case 'info':append(m.text,'info');break;
- case 'error':if(active)lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
+ case 'error':pendingSample=false;if(active)lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
  case 'log':append(m.text);if(m.text.includes('[增量]')){connect('已通过 SSH 验证','good');status('同步源码中','busy')}
- if(m.text.includes('[sync]')&&active==='build')status('Mac 正在编译','busy');
+ if(m.text.includes('[sync]')&&active==='build')status(mode().xcode?'Mac 正在构建与打包':'Mac 正在编译','busy');
+ if(m.text.includes('[预览]'))status('Mac 启动日志','busy');
  if(m.text.includes('[回传]'))status('取回产物中','busy');break;
  case 'done':
  lock('');elapsed(m.seconds);
  if(m.ok){
- status(m.action==='build'?'编译成功，已取回产物':labels[m.action]+'完成','good');
+ status(m.action==='preview'?'预览请求已发送到 Mac':m.action==='build'?(mode().xcode?'构建完成，已取回应用包':'编译成功，已取回产物'):labels[m.action]+'完成','good');
  if(m.action!=='list')connect(m.action==='doctor'?'连接检查通过':'已验证连接','good');
  if(m.dir)$('outputs').title=m.dir;
  }else{
@@ -293,7 +343,7 @@ window.receive=m=>{
  if(/host key verification/i.test(raw))append('请先点「检查连接」并核对主机指纹。\n','info');
  if(/permission denied/i.test(raw))append('请检查 SSH 登录方式、用户名或远程登录权限。\n','info');
  }
- if(test)post('verified',{ok:m.ok&&raw.includes('合计 8 个文件')&&raw.includes('arm64 · 最低 macOS 13.0')&&$('kind').value==='auto'&&$('build').disabled===false&&m.action==='list'});
+ if(test)post('verified',{ok:m.ok&&raw.includes('合计')&&raw.includes('arm64')&&$('kind').value==='macapp'&&cfg.profile==='Release'&&cfg.scheme===''&&cfg.project_file===''&&$('build').disabled===false&&m.action==='list'});
  break;
  }
 };

@@ -117,6 +117,8 @@ const SKIP_DIRS: &[&str] = &[
     "dist",
     ".cache",
     "cmakefiles",
+    "deriveddata",
+    "xcuserdata",
     ".next",
     ".gradle",
     ".macbuild",
@@ -127,6 +129,11 @@ const SECRET_PATTERNS: &[&str] = &[
     "*.pem",
     "*.key",
     "*.p12",
+    "*.p8",
+    "*.mobileprovision",
+    "*.provisionprofile",
+    "*.ipa",
+    "*.dmg",
     "*.pfx",
     "*.ppk",
     "id_rsa*",
@@ -327,6 +334,9 @@ fn resolve_project(cfg: &crate::Config, out: &Path) -> Result<PathBuf> {
 }
 
 fn kind_for(cfg: &crate::Config, project: &Path, required: bool) -> Result<String> {
+    if matches!(cfg.kind.as_str(), "macapp" | "ios" | "ioscheck") {
+        return Ok(cfg.kind.clone());
+    }
     let entries = [
         ("cmake", "CMakeLists.txt"),
         ("cargo", "Cargo.toml"),
@@ -660,6 +670,20 @@ fn verify_end<R: Read>(stdout: &mut R, process: &Process, cancel: &AtomicBool) -
 }
 
 pub fn validate_target(cfg: &crate::Config) -> Result<()> {
+    if matches!(cfg.kind.as_str(), "ios" | "ioscheck") {
+        if !cfg.ios_min.is_empty() {
+            let v: Vec<_> = cfg.ios_min.split('.').collect();
+            ensure!(
+                (2..=3).contains(&v.len())
+                    && v.iter().all(
+                        |x| (1..=2).contains(&x.len()) && x.bytes().all(|b| b.is_ascii_digit())
+                    )
+                    && v[0].parse::<u16>()? > 0,
+                "最低 iOS 版本应为 15.0 等版本号，或留空使用项目设置"
+            );
+        }
+        return Ok(());
+    }
     ensure!(
         matches!(cfg.arch.as_str(), "x86_64" | "arm64"),
         "请选择 Intel 或 Apple Silicon 架构"
@@ -751,7 +775,7 @@ pub fn run(
     }
     cancelled(&cancel)?;
     ensure!(
-        ["doctor", "list", "sync", "build"].contains(&action),
+        ["doctor", "list", "sync", "build", "preview"].contains(&action),
         "未知操作：{action}"
     );
     fs::create_dir_all(out_dir)?;
@@ -781,13 +805,25 @@ pub fn run(
         emit("[完成] SSH 与 DevKit 检查通过\n");
         return Ok(None);
     }
+    if action == "preview" {
+        ensure!(
+            cfg.kind == "macapp" && cfg.profile == "Debug",
+            "预览需要 macOS 应用的 Debug 构建"
+        );
+    }
     let project = resolve_project(cfg, out_dir)?;
     let kind = kind_for(cfg, &project, action == "build")?;
-    let target = format!("{}-macOS{}", cfg.arch, cfg.min_os);
-    emit(&format!(
-        "[目标] {} · 最低 macOS {}\n",
-        cfg.arch, cfg.min_os
-    ));
+    let mobile = matches!(kind.as_str(), "ios" | "ioscheck");
+    let platform = if mobile { "iOS" } else { "macOS" };
+    let arch = if mobile { "arm64" } else { cfg.arch.as_str() };
+    let min_os = if mobile { &cfg.ios_min } else { &cfg.min_os };
+    let version = if min_os.is_empty() {
+        "project"
+    } else {
+        min_os.as_str()
+    };
+    let target = format!("{arch}-{platform}{version}");
+    emit(&format!("[目标] {arch} · 最低 {platform} {version}\n"));
     let id = project_id(&project);
     emit(&format!(
         "[项目] {}\n[模式] {kind} / {}\n",
@@ -806,7 +842,8 @@ pub fn run(
         return Ok(None);
     }
     let request = json!({ "id": id, "kind": kind, "profile": cfg.profile, "jobs": cfg.jobs,
-        "targetArch":cfg.arch,"minOS":cfg.min_os,
+        "targetArch":arch,"minOS":cfg.min_os,"iosMin":cfg.ios_min,
+        "scheme":cfg.scheme,"projectFile":cfg.project_file,"exportPlist":cfg.export_plist,
         "action": action, "artifacts": cfg.artifacts, "files": files });
     let data = serde_json::to_vec(&request)?;
     ensure!(
@@ -817,15 +854,19 @@ pub fn run(
         b"'use strict';\n".as_slice(),
         include_bytes!("../assets/target.cjs"),
         b"\n",
+        include_bytes!("../assets/apple.cjs"),
+        b"\n",
         include_bytes!("../assets/build.cjs"),
         b"\n",
         include_bytes!("../assets/worker.cjs"),
     ]
     .concat();
     let bootstrap = format!("const f=require('node:fs'),b=Buffer.alloc({});for(let i=0;i<b.length;){{let n=f.readSync(0,b,i,b.length-i,null);if(!n)throw Error('incomplete worker');i+=n}}Function('require',b.toString('utf8'))(require);", worker.len());
-    let dest = out_dir
-        .join(&id)
-        .join(format!("{kind}-{}-{target}", cfg.profile));
+    let dest = out_dir.join(&id).join(format!(
+        "{kind}-{}-{target}{}",
+        cfg.profile,
+        if action == "preview" { "-preview" } else { "" }
+    ));
     fs::create_dir_all(&dest)?;
     let name = stamp();
     let logpath = dest.join(format!("{name}.log"));
@@ -895,12 +936,45 @@ pub fn run(
         verify_end(&mut stdout, &process, &cancel)?;
         let skipped = unpack(&archive, &stage.path().join("files"), &cancel)?;
         ensure!(
-            meta["arch"] == cfg.arch && meta["minOS"] == cfg.min_os,
+            meta["arch"] == arch
+                && meta["minOS"] == *min_os
+                && meta["kind"] == kind
+                && meta["targetPlatform"] == platform,
             "回传的构建目标与请求不一致"
         );
         #[cfg(not(test))]
         ensure!(meta["platform"] == "darwin", "远程主机不是 macOS");
-        if meta["platform"] == "darwin" {
+        if action == "build" && matches!(kind.as_str(), "macapp" | "ios" | "ioscheck") {
+            let dir = stage.path().join("files");
+            let ext = match kind.as_str() {
+                "macapp" => "dmg",
+                "ios" => "ipa",
+                _ => "zip",
+            };
+            let mut count = 0usize;
+            for entry in WalkDir::new(&dir).follow_links(false) {
+                let entry = entry?;
+                let path = entry.path();
+                if entry.file_type().is_file()
+                    && path.extension().and_then(|s| s.to_str()) == Some(ext)
+                    && !path
+                        .ancestors()
+                        .any(|a| a.extension().is_some_and(|e| e == "app"))
+                {
+                    ensure!(entry.metadata()?.len() > 0, "返回的安装包为空");
+                    let name = path.file_name().context("安装包名称缺失")?;
+                    fs::copy(path, stage.path().join(name))?;
+                    emit(&format!("[安装包] {}\n", name.to_string_lossy()));
+                    meta["package"] = json!(name.to_string_lossy());
+                    count += 1;
+                }
+            }
+            ensure!(count == 1, "未能找到唯一的目标安装包：{ext}");
+            if kind == "ioscheck" {
+                emit("[未签名] 这是 iOS 编译检查包，不可安装到真机。\n");
+            }
+        }
+        if meta["platform"] == "darwin" && !mobile {
             let summaries =
                 crate::macho::verify(&stage.path().join("files"), &cfg.arch, &cfg.min_os)?;
             for summary in &summaries {
@@ -928,7 +1002,7 @@ pub fn run(
             .context("更新最近成功记录失败；产物已保存在本轮目录")?;
         emit(&format!(
             "[成功] {}/{}\n[SHA-256] {}\n[产物] {}\n",
-            meta["platform"].as_str().unwrap_or("?"),
+            platform,
             meta["arch"].as_str().unwrap_or("?"),
             meta["sha256"].as_str().unwrap_or("?"),
             published.display()
