@@ -4,6 +4,10 @@
 
 在 Windows 写代码，让 Mac 完成应用构建和打包。**VC 代表 V.Chord.Yu。** 客户端用 Rust 编写，只需一个 EXE：选择项目、查看日志，成功后取回应用包；也可直接构建并安装到 iOS 模拟器，或在确认后安装到已配对真机。
 
+![VCMacRemoteBuilder 的荧光绿终端界面](docs/desktop-zh.png)
+
+打开「构建选项」可调整 Scheme、架构和最低系统版本，查看上传清单或单独同步。界面底部始终保留构建和安装入口。
+
 ## Windows 上的 macOS 虚拟机，推荐 [Reims-Go](https://github.com/Nwflower/Reims-Go)
 
 如果想在同一台 Windows 电脑上编辑代码、使用 macOS 编译环境，推荐试试 **Reims-Go**。它的「连接 → SSH」面板会直接显示转发地址，配置起来很方便。已有实体 Mac 的话，通过 SSH 连接也可以。

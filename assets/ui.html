@@ -4,138 +4,160 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>VCMacRemoteBuilder</title>
 <style>
-:root{color-scheme:light;--ink:#172239;--sub:#65748e;--edge:#dce3ee;--blue:#265fe6;--sans:"Segoe UI Variable","Microsoft YaHei UI","Microsoft YaHei",sans-serif;--mono:Consolas,"Cascadia Mono","Microsoft YaHei UI",monospace}
-*{box-sizing:border-box}
-body{margin:0;background:#f2f5fa;font:14px var(--sans);color:var(--ink);height:100vh;user-select:none;min-width:735px;min-height:540px;display:flex;flex-direction:column}
-button,input,select,textarea{font:inherit;color:inherit;outline:none}
-button,.btn{border:1px solid var(--edge);padding:0 14px;height:37px;display:inline-flex;gap:8px;align-items:center;justify-content:center;background:white;border-radius:8px;cursor:pointer;font-weight:500;transition:background .15s,color .15s;white-space:nowrap}
-button:hover{background:#f4f7fc;border-color:#becce2;color:#204ec2}button:active{transform:translateY(1px)} button:disabled{cursor:default;opacity:.5;transform:none}
-button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #5892ff66;outline-offset:1px}
-input,select,textarea{border:1px solid #d2dcea;background:white;border-radius:8px;padding:8px 11px;height:39px;width:100%;min-width:0}
-input[type=checkbox]{height:16px;width:16px;margin:0;accent-color:var(--blue)}
-select{cursor:pointer}
-svg{width:17px;height:17px;flex-shrink:0;vertical-align:middle;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.row{display:flex;align-items:center;gap:10px}.gap{flex:1}.text{color:var(--blue);font-size:13px;background:none;border:0;padding:0 3px;height:28px}.text:hover{background:#edf3ff}
-.primary{background:var(--blue);color:white;border-color:transparent;box-shadow:0 2px 5px #0e4dca21;font-weight:600}
-.primary:hover{background:#164fce;color:white;border-color:transparent}
-header{display:flex;align-items:center;height:75px;flex-shrink:0;gap:12px;background:white;border-bottom:1px solid var(--edge);padding:0 26px}
-.logo{width:38px;height:38px;background:linear-gradient(135deg,#4c9bff,#2446ea);border-radius:11px;box-shadow:0 2px 5px #255bec28}
-.logo svg{width:100%;height:100%}
-.brand{font-size:23px;letter-spacing:-.8px;font-weight:680}
-.identity{min-width:0}.identity .brand{font-size:20px;letter-spacing:-.65px}.credit{font-size:11px;color:var(--sub);margin-top:3px;letter-spacing:.3px}
-.server{border-right:1px solid var(--edge);padding-right:18px;margin-right:4px;gap:8px;min-width:0}
-.server div{min-width:0}.server svg{width:19px;height:19px;color:var(--sub)}
-#hostline{font:14px var(--mono);max-width:min(31vw,350px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text}
-#connection{font-size:12px;color:var(--sub);margin-top:3px;display:flex;align-items:center;gap:7px}
-#connection:before,.led{content:"";width:7px;height:7px;display:inline-block;border-radius:50%;background:#9aa9c2}
-#connection.good{color:#107c60}#connection.good:before,.good .led{background:#30c594}
-#connection.bad{color:#bd413b}#connection.bad:before,.bad .led{background:#ff8781}
-#connection.checking:before,.busy .led{background:#6aa8ff;animation:pulse 1s ease-in-out infinite alternate}
-@keyframes pulse{to{opacity:.35}}
-#settings{padding:0 11px}
-main{display:grid;grid-template-columns:clamp(308px,36.8vw,423px) minmax(0,1fr);padding:22px 25px 16px;gap:20px;min-height:0;flex:1}
-.panel{border-radius:15px;box-shadow:0 3px 7px #162f6005;overflow:hidden}
-.left{border:1px solid var(--edge);background:white;padding:22px;display:flex;flex-direction:column;gap:17px;min-height:0;overflow-y:auto;scrollbar-width:thin}
-.left>*{flex-shrink:0}
-h2,h3,p{margin:0}
-h2{font-size:17px;font-weight:650}h3{font-size:14px;font-weight:600}
-#pick{display:flex;flex-direction:column;gap:6px;height:clamp(96px,19vh,159px);padding:12px 16px;width:100%;background:#f6f9ff;border:1.5px dashed #b5c9f6;border-radius:11px;color:var(--blue);min-width:0}
-#pick:hover{background:#edf4ff;border-color:var(--blue)}
-#pick strong{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:block}
-#pick span{font-size:12px;color:var(--sub);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;direction:rtl;text-align:left}
-#pick svg{height:33px;width:33px;stroke-width:1.55;margin-bottom:3px}
-#pick.filled{border:1px solid #cddcfa;white-space:normal}
-#pick.filled strong{white-space:nowrap}
-label{display:block;font-size:13px;color:#3e4c64;font-weight:550;margin-bottom:7px}
-#kind{font-size:14px}
-.seg{display:flex;gap:4px;background:#eff3f9;padding:4px;border-radius:9px}
-.seg button{flex:1;border:1px solid transparent;background:none;color:#57647b;height:32px}
-.seg button.sel{border-color:#dce3ef;background:#fff;color:var(--blue);font-weight:600;box-shadow:0 1px 3px #13284b0e}
-.duo button{flex:1;font-size:13px;min-width:0;padding:0 8px}
-#build{height:45px;width:100%;font-size:15px;border-radius:9px;gap:9px}
-#build.stop{background:#c63c49}
-#vscode{color:#455775;border:0;font-weight:500;width:100%;font-size:13px;height:29px;margin-top:9px}
-#vscode svg{color:#147dd0}
-#runbox{margin-top:auto;padding-top:4px}
-.console{background:#121b2b;display:flex;flex-direction:column;min-width:0;color:#e0eaff;border:1px solid #152239;position:relative}
-.bar{height:56px;padding:0 18px 0 20px;background:#182338;flex-shrink:0;border-bottom:1px solid #29364c}
-.bar>svg{color:#93abd0;width:19px;height:19px}
-.bar h3{color:#eef4ff;letter-spacing:.3px}
-.bar button{color:#bac9e1;height:30px;padding:0 6px;font-size:12px;gap:5px}
-.bar button svg{width:15px;height:15px}
-.bar button:hover{background:#263851;color:white}
-.screen{flex:1;position:relative;min-height:0;display:flex;min-width:0}
-#blank{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:10px 18px}
-#blank strong{font-weight:550;font-size:16px;color:#d1dcf2;margin-top:6px}
-#blank p{font-size:13px;color:#93a5c0;line-height:1.7;text-align:center}
-#blank svg{width:205px;height:100px}
-#log{font:13px/1.75 var(--mono);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;padding:17px 20px;overflow:auto;width:100%;color:#c5d4ec;scrollbar-color:#3c506e transparent;scrollbar-width:thin}
-#log span.ok{color:#72e5bc}#log span.info{color:#8dbdff}#log span.err{color:#ff9f9e}
-#strip{height:2px;position:relative;overflow:hidden}
-.busy #strip:after{content:"";background:#5499ff;width:36%;height:100%;position:absolute;animation:flow 1.5s ease-in-out infinite}
-@keyframes flow{from{left:-40%}to{left:110%}}
-.line{min-height:46px;border-top:1px solid #29364c;color:#a9bddc;padding:0 18px;gap:9px;font-size:12px}
-#time{font:13px var(--mono);color:#99adca}
-.good #state{color:#74deba}.bad #state{color:#ffaba7}
-#outputs{color:#b0ccff;gap:6px;height:28px}#outputs:hover{background:#24344c}
-footer{padding:0 27px 16px;color:#637490;font-size:12px}
-footer svg{width:15px;height:15px}
-kbd{font:12px var(--mono);border:1px solid #d2dbe9;padding:3px 6px;border-radius:5px;background:#fff;color:#556888}
-dialog{width:min(530px,94vw);padding:0;border:1px solid var(--edge);border-radius:15px;color:var(--ink);max-height:95vh;box-shadow:0 24px 70px #0e21494a}
-dialog::backdrop{background:#101d344d;backdrop-filter:blur(2px)}
-dialog form{padding:22px;display:flex;flex-direction:column;gap:14px}
-dialog .row>div{min-width:0}dialog .row{gap:12px}
-dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
-#keyline{margin:1px 0 0;cursor:pointer;font-weight:400;font-size:13px}
-#close{border:none;padding:6px;height:30px}
-#toast{position:fixed;left:50%;bottom:43px;transform:translateX(-50%);background:#20324f;color:white;border-radius:9px;font-size:13px;padding:12px 19px;box-shadow:0 4px 24px #14254030;max-width:85vw;overflow-wrap:anywhere}
+:root{color-scheme:dark;--bg:#080b0c;--panel:#101416;--well:#0a0e10;--edge:#263034;--text:#e9f1ed;--dim:#90a19c;--green:#76ff90;--glow:#5bf988;--mono:"Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace;--sans:"Segoe UI Variable","Microsoft YaHei UI","Segoe UI",sans-serif}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#384441 transparent}
 [hidden]{display:none!important}
-@media(max-height:675px){header{height:63px}main{padding:14px 19px 12px;gap:14px}.left{gap:11px;padding:15px 18px}#pick{height:105px}#build{height:39px}footer{padding:0 22px 10px}#vscode{margin-top:5px}#pick svg{height:28px;width:28px}}
-@media(max-height:600px){#pick{height:85px;gap:3px}#pick svg{height:22px;width:22px;margin:0}.left{gap:8px;padding:12px 16px}.seg button{height:27px}label{margin-bottom:5px}#runbox{padding-top:0}footer{display:none}.duo button,#kind{height:33px}}
-@media(max-width:900px){header{padding:0 16px;gap:9px}main{padding-left:15px;padding-right:15px;gap:14px}.left{padding-left:16px;padding-right:16px}.bar{padding:0 11px}.bar button{font-size:0;gap:0}.bar button svg{width:16px;height:16px}.brand{font-size:21px}.server{padding-right:10px}}
-.left{gap:clamp(10px,1.85vh,15px);padding:18px 21px}
-#pick{height:clamp(74px,13.5vh,115px);gap:4px;padding:6px 14px}
-#pick svg{width:26px;height:26px;margin-bottom:0}
-.target{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(105px,1fr);gap:12px}
-.target label{white-space:nowrap}.target>div{min-width:0}
-#arch{font-size:13px;padding-left:8px;padding-right:0}
-#minos{font-family:var(--mono);font-size:15px}
-#minos.invalid{border-color:#c93f4a;background:#fff7f7}
-#targetError{margin-top:6px;color:#b22c38;font-size:12px}
-.mode-note{font-size:12px;line-height:1.6;color:var(--sub);padding:9px 11px;background:#f5f8fd;border:1px solid #e4ebf6;border-radius:8px}
-.mode-note strong{display:block;color:#34577f;font-weight:600;margin-bottom:2px}
-.mode-note.warning{background:#fff9ed;border-color:#f0deb9;color:#826233}.mode-note.warning strong{color:#875b18}
-.smallhint{font-size:11px;color:var(--sub);line-height:1.5;margin-top:5px}
-.form-section{padding-top:12px;border-top:1px solid var(--edge);display:flex;flex-direction:column;gap:12px}
-.form-section h3{color:#34577f}.form-section .hint{margin:0}
-#iosmin{font-family:var(--mono)}#iosmin.invalid{border-color:#c93f4a;background:#fff7f7}
-@media(max-width:900px){.left{padding:15px}.target{gap:8px}.target label{font-size:12px}}
-@media(max-height:675px){.left{gap:8px;padding-top:12px;padding-bottom:12px}#pick{height:74px;gap:1px}#pick svg{height:21px}#minos,#arch,#kind{height:34px;padding-top:5px;padding-bottom:5px}label{margin-bottom:4px}.seg button{height:27px}#runbox{padding-top:0}#vscode{height:26px}}
-@media(max-height:600px){.left{gap:7px}#pick{height:60px}#pick svg{display:none}#build{height:36px}#minos,#arch,#kind{height:31px}#vscode{height:24px}}
-@media(max-width:900px){.identity .brand{font-size:17px}.credit{font-size:10px}.server{max-width:185px}#hostline{max-width:155px}}
-.runtime-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:9px}.runtime-actions button{height:34px;font-size:12px;padding:0 6px;gap:5px;background:#eef4ff;border-color:#dbe7ff;color:#1958cf}.runtime-actions button:hover{background:#dbe8ff}
-.runtime-actions #installDevice{grid-column:1/-1;background:#edf8f4;border-color:#c5e4d6;color:#1a7155;justify-content:space-between;padding:0 12px}.runtime-actions #installDevice:hover{background:#dff2e9}.device-entry-label{display:flex;align-items:center;gap:6px}.device-entry-detail{font-size:11px;font-weight:400;color:#507c6e}
-#runtimeHint{font-size:11px;line-height:1.55;color:var(--sub);margin-top:6px}
-.bar .panel-tab{height:36px;color:#96accf;font-size:13px;font-weight:550;border-radius:7px;padding:0 9px}.bar .panel-tab[aria-selected=true]{background:#263957;color:#ecf4ff}
-#debugView{flex:1;min-height:0;display:flex;flex-direction:column;padding:11px 13px;gap:9px;color:#c5d4ec}
-.debug-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.debug-toolbar button{height:29px;padding:0 8px;border:1px solid #344967;background:#203149;color:#ccdcf5;border-radius:6px;font-size:12px}.debug-toolbar button:hover{background:#2e4565;color:white}.debug-toolbar button:disabled{opacity:.35}.debug-toolbar .danger{border-color:#77404b;color:#ffbdc1;background:#3c2533}
-#debugState{font-size:11px;color:#8dc7ee;white-space:nowrap;margin-left:auto}
-.breakpoint{display:flex;gap:5px;align-items:center}.breakpoint input{height:30px;background:#15243a;border-color:#354862;color:#e0eaff;font:12px var(--mono);padding:5px 7px}.breakpoint input::placeholder{color:#8197b8}.breakpoint #breakLine{width:70px;flex:none}.breakpoint button{height:30px;font-size:12px;background:#213955;color:#c4ddff;border-color:#385676;padding:0 8px}
-.location{font:12px/1.45 var(--mono);overflow-wrap:anywhere;color:#9ec9ff;user-select:text}.location small{display:block;color:#8da2c1;font:11px/1.45 var(--sans);margin-top:3px}
-.inspect{border:1px solid #2b3f5a;border-radius:8px;overflow:hidden;min-height:0;display:flex;flex-direction:column;background:#101a2b}.inspect-title{padding:7px 10px;font-size:11px;letter-spacing:.3px;color:#9fb5d4;background:#1b2b42;border-bottom:1px solid #2b3f5a;flex-shrink:0}.inspect pre{font:12px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;padding:9px 11px;margin:0;min-height:0;flex:1;user-select:text;scrollbar-color:#3c506e transparent;scrollbar-width:thin}
-.source-inspect{flex:1.1;min-height:90px}.debug-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:9px;flex:1;min-height:75px}
-@media(max-width:900px){.bar .panel-tab{font-size:12px;padding:0 6px}.debug-toolbar button{font-size:11px;padding:0 6px}.breakpoint #breakLine{width:59px}}
-#deviceModal{width:min(600px,94vw)}.device-content{padding:22px;display:flex;flex-direction:column;gap:14px}.device-fields{display:flex;flex-direction:column;gap:12px}.device-help{font-size:12px;line-height:1.65;color:var(--sub);background:#f4f7fc;padding:10px 12px;border-radius:8px}.device-help strong{color:#405775;font-weight:600}
-.device-content .smallhint{line-height:1.6;margin-top:6px}.device-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:400;line-height:1.6;color:#455570;margin:0}.device-check input{flex:none;margin-top:2px}.device-status{border-left:3px solid #8fa8c9;padding:8px 10px;background:#f4f7fb;color:#4f6581;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.device-status.good{border-color:#329a78;background:#edf8f3;color:#236e54}.device-status.bad{border-color:#c76464;background:#fff3f1;color:#a14b46}
-#installConfirm{border:1px solid #c8ddf5;background:#f1f7ff;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:11px}#installConfirm h3{font-size:14px;color:#245695}.device-facts{margin:0;display:grid;grid-template-columns:70px minmax(0,1fr);gap:7px 10px;font-size:12px;line-height:1.5;user-select:text}.device-facts dt{color:#627792}.device-facts dd{margin:0;overflow-wrap:anywhere;color:#1d3656}.install-warning{font-size:12px;line-height:1.65;color:#8d5822;background:#fff6e7;padding:9px 11px;border-radius:7px}.device-actions{display:flex;gap:8px;justify-content:flex-end}.device-actions button{height:36px}#deviceClose{border:0;padding:6px;height:30px}
-@media(min-height:676px) and (max-height:770px){.left{gap:9px;padding-top:13px;padding-bottom:13px}#pick{height:72px;gap:3px}#pick svg{width:21px;height:21px}.smallhint{margin-top:2px}label{margin-bottom:4px}.left input,.left select{height:34px;padding-top:4px;padding-bottom:4px}.seg button{height:27px}}
-#sourceCode{padding:7px 0;white-space:pre;overflow:auto}
+::selection{color:#eaffef;background:#366e49}
+body{margin:0;height:100vh;min-width:714px;display:grid;grid-template-rows:72px minmax(0,1fr) 40px;font:14px/1.5 var(--sans);background:var(--bg);color:var(--text);user-select:none}
+button,select,input{font:inherit;color:inherit;outline:0;border-radius:7px;border:1px solid var(--edge);background:#161c1e}
+button,summary{cursor:pointer}
+button{height:38px;display:inline-flex;justify-content:center;align-items:center;gap:7px;padding:0 13px;white-space:nowrap;transition:color .14s,border-color .14s,background .14s}
+button:not(:disabled):hover,summary:hover,select:hover{border-color:#4c6a59;color:var(--green);background:#17251e}
+button:disabled,input:disabled,select:disabled{cursor:default;opacity:.43}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+select,input:not([type=checkbox]){width:100%;min-width:0;padding:0 12px;background:var(--well);height:41px}
+select{cursor:pointer}input::placeholder{color:#758480}input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--green)}
+svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h2,h3,p,pre{margin:0}h2{font-size:16px;font-weight:600}h3{font-size:14px}
+.row,header,.line,summary{display:flex;align-items:center;gap:10px}
+.gap{flex:1;min-width:0}
+.text{padding:0 6px;border:0;background:transparent;font-size:13px;color:var(--dim);height:30px}
+.primary{font-weight:650;background:var(--green);color:#092314;border-color:transparent}
+button.primary:hover:not(:disabled){background:#99ffac;color:#081b0c;box-shadow:0 0 20px #44ff7823}
+button.stop,button.stop:not(:disabled):hover{color:#ffd3cf;background:#482224;border-color:#8d4344}
+header{padding:0 27px;gap:12px;border-bottom:1px solid #212829;background:#0d1112}
+.logo{height:37px;width:37px;background:#112519;color:var(--green);border:1px solid #316d45;display:grid;place-items:center;border-radius:9px}
+.logo svg{width:24px;height:24px;stroke-width:2.4;filter:drop-shadow(0 0 5px #57ff6745)}
+.identity{display:flex;align-items:center;gap:12px}
+.brand{font:600 21px/1.4 var(--mono);letter-spacing:-.9px}.brand span{color:var(--green)}
+.credit{font:12px var(--mono);color:#82928a}
+.server{min-width:0;margin-right:5px;gap:9px}.server>div{min-width:0;display:flex;align-items:center;gap:10px}
+.server svg{color:#798a85}.server #hostline{font:13px var(--mono);color:#bfcdc7;max-width:27vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text}
+#connection{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:7px;white-space:nowrap}
+#connection:before,i.led{content:"";width:7px;height:7px;border-radius:50%;display:inline-block;background:#778780;flex:none}
+#connection.good:before,.good .led{background:var(--green);box-shadow:0 0 10px #48ff77a0}
+#connection.checking:before,.busy .led{background:#e5cd73;animation:pulse 1s alternate infinite}
+#connection.bad:before,.bad .led{background:#ff8186}
+#connection.good,.good #state{color:var(--green)}
+#connection.bad,.bad #state{color:#ff9090}
+#doctor,#settings{font-size:13px;height:35px;padding:0 12px;background:transparent}
+#settings{border:0}
+main{display:grid;grid-template-columns:clamp(310px,34.7vw,428px) minmax(0,1fr);padding:22px 25px 0;gap:18px;min-height:0}
+.panel{border-radius:13px;border:1px solid var(--edge);background:var(--panel);min-width:0;min-height:0;overflow:hidden}
+.left{display:grid;grid-template-rows:minmax(0,1fr) auto}
+.options{padding:21px 21px 17px;display:flex;flex-direction:column;gap:17px;min-height:0;overflow:auto}
+.options>*{flex-shrink:0}
+.options>div:has(>#targetError[hidden]){display:none}
+.options h2{display:flex;align-items:center;gap:9px;letter-spacing:.5px}
+.options h2:before{content:"";background:var(--green);width:3px;height:14px;border-radius:2px}
+#sample{font-size:12px}
+#pick{width:100%;height:clamp(96px,16.5vh,150px);gap:5px;display:flex;flex-direction:column;min-width:0;border-radius:10px;background:#0d1512;border:1px dashed #36533e}
+#pick:hover{background:#102318;border-color:var(--green)}
+#pick svg{color:var(--green);width:30px;height:30px;stroke-width:1.55;margin-bottom:5px}
+#pick strong,#pick span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pick strong{font-size:15px;font-weight:600}
+#pick span{font-size:12px;color:var(--dim)}
+#pick.filled{border-style:solid}
+#pick.filled strong{font:600 16px var(--mono)}
+#pick.filled span{font-family:var(--mono);direction:rtl;text-align:left}
+label{display:block;color:#a7b7b1;font-size:13px;margin-bottom:7px}
+.mode-note,.smallhint,#runtimeHint,.device-entry-detail{display:none}
+.mode-note.warning{display:block;color:#e7cb89;font-size:12px}
+.mode-note strong{display:none}
+.target,.duo{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(100px,1fr);gap:10px}
+.target>div{min-width:0}#arch{font-size:13px;padding-left:8px}
+.seg{display:flex;background:var(--well);padding:4px;gap:3px;border-radius:8px;border:1px solid var(--edge)}
+.seg button{flex:1;border-color:transparent;border-radius:5px;color:var(--dim);background:transparent;font:13px var(--mono);height:30px}
+.seg button.sel{background:#1a3022;color:var(--green);border-color:#255132}
+summary{list-style:none;justify-content:space-between;height:37px;padding:0 2px;font-size:13px;color:#9baca5;font-weight:500;border-radius:6px}
+summary::after{content:"";width:6px;height:6px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);margin:0 5px 3px 3px}
+details[open] summary::after{transform:rotate(225deg);margin-top:6px}
+summary:hover{background:transparent}
+#targetLabel{margin-left:auto;font:12px var(--mono);color:#acc6b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details{border-top:1px solid var(--edge);padding-top:5px}
+.advanced{display:grid;gap:13px;padding:12px 0 3px}
+.duo{grid-template-columns:1fr 1fr}.duo button{font-size:13px;height:34px}
+#targetError,.invalid{font-size:12px;color:#ff968f}input.invalid{border-color:#ff8585}
+#runbox{padding:17px 20px 13px;border-top:1px solid var(--edge);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px 7px;background:#101515}
+#build{grid-column:1/-1;grid-row:1;height:44px;font-size:14px}
+#runbox:has(.runtime-actions:not([hidden])) #build{grid-column:1/4}
+#play{width:15px;height:15px}.runtime-actions{display:contents}
+.runtime-actions button{grid-column:span 2;min-width:0;height:36px;padding:0 4px;font-size:13px;background:transparent;color:#c2d0c9}
+.runtime-actions #installDevice{grid-column:4/7;grid-row:1;height:44px;color:var(--green);background:#112319;border-color:#376244;font-size:14px;font-weight:550}
+.runtime-actions #installDevice:hover{border-color:#6ae58a;background:#183324}
+.device-entry-label{display:flex;align-items:center;gap:7px}
+#vscode{grid-column:1/-1;width:100%;height:26px;color:var(--dim);font-size:12px;background:none;border:0}
+#vscode:hover{color:var(--green)}#vscode svg{width:15px;height:15px}
+.console{display:flex;flex-direction:column;background:#090d0e}
+.bar{height:56px;background:#101516;border-bottom:1px solid var(--edge);padding:0 18px;flex-shrink:0}
+.bar>svg{color:var(--green);width:20px;height:20px;stroke-width:2}
+.bar .panel-tab{border-radius:0;height:100%;position:relative;border:0;background:none;padding:0 10px;font-size:14px}
+.panel-tab[aria-selected=true]{color:#edf6ef;font-weight:600}
+.panel-tab[aria-selected=true]:after{content:"";position:absolute;bottom:-1px;left:6px;right:6px;height:2px;background:var(--green);box-shadow:0 0 8px #5bff813d}
+#copy,#clear{height:31px;font-size:0;gap:0;padding:0 7px}
+#copy svg,#clear svg{width:16px;height:16px}
+.screen{position:relative;display:flex;min-height:0;min-width:0;flex:1}
+#blank{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;flex-direction:column;gap:11px;isolation:isolate;overflow:hidden}
+#blank:before{position:absolute;content:"";width:100%;height:100%;inset:0;background:radial-gradient(ellipse at center,#62ff8b0b,transparent 63%);z-index:-2}
+#blank:after{content:"";position:absolute;inset:0;background:radial-gradient(#4774588c .75px,transparent 1px);background-size:17px 17px;mask-image:radial-gradient(ellipse 48% 44% at 50% 43%,black,transparent 92%);z-index:-1}
+#blank .sigil{width:clamp(155px,21vw,260px);height:auto;max-height:39%;overflow:visible;color:var(--green);margin-top:-20px}
+#hintTitle{font-size:17px;color:#d8e6df;letter-spacing:1px;font-weight:550}
+#hint{font-size:13px;color:#92a49a;text-align:center;max-width:85%}
+.cursor{animation:blink 1.3s steps(1,end) infinite}
+@keyframes blink{0%,58%{opacity:1}59%,100%{opacity:.12}}
+@keyframes pulse{to{opacity:.4}}
+#log{width:100%;font:13px/1.75 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;padding:18px 20px;color:#c4d4cb;overflow:auto}
+#log .info{color:#7ddd9b}#log .ok{color:#85ff9c}#log .err{color:#ff9699}
+#strip{height:2px;position:relative;overflow:hidden}
+.busy #strip:after{content:"";background:var(--green);width:36%;height:100%;position:absolute;animation:flow 1.6s ease-in-out infinite}
+@keyframes flow{from{left:-40%}to{left:110%}}
+.line{padding:0 18px;border-top:1px solid var(--edge);color:#96aaa0;font-size:12px;min-height:46px;background:#0e1414}
+#time{font-family:var(--mono)}#outputs{font-size:13px;color:#b5c8bd}
+#outputs:hover{color:var(--green)}footer{padding:0 27px;color:#80928c;font-size:12px}
+footer svg{width:14px;height:14px}kbd{font:11px var(--mono);border:1px solid #2c3533;padding:2px 6px;border-radius:4px;background:#111717}
+#debugView{min-height:0;overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px;padding:14px}
+.debug-toolbar,.breakpoint{display:flex;gap:6px;align-items:center}
+.debug-toolbar{flex-wrap:wrap}.debug-toolbar button,#dbgBreak{height:30px;font-size:12px;padding:0 9px;border-radius:5px}
+#dbgContinue{color:var(--green);border-color:#315c3d}.danger{color:#ffa19d}#debugState{margin-left:auto;font:12px var(--mono);color:#91b09d}
+#breakFile,#breakLine{height:34px;font:13px var(--mono);background:#101716}
+#breakLine{width:78px;flex-shrink:0}#dbgBreak{height:34px}
+.location{font:13px var(--mono);color:#9bf7ab;overflow-wrap:anywhere;user-select:text}
+.location small{color:var(--dim);display:block;margin-top:4px;font:12px var(--mono)}
+.inspect{min-height:0;overflow:hidden;border-radius:7px;background:#080c0c;border:1px solid var(--edge);display:flex;flex-direction:column}
+.inspect-title{padding:6px 10px;color:#a0b2a9;background:#111817;font-size:12px;border-bottom:1px solid var(--edge)}
+.inspect pre{padding:10px;user-select:text;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#c6d7cd;font:13px/1.6 var(--mono)}
+.source-inspect{min-height:125px;flex:1.5}
+.debug-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:90px;flex:1}
+#sourceCode{padding:9px 10px}#sourceCode:has(.code-row){padding:7px 0;white-space:pre}
 #sourceCode .code-row{display:block;min-width:100%;width:max-content;padding:0 12px 0 5px;line-height:21px}
-.code-row.active-line{background:#224871;color:#fff;box-shadow:inset 3px 0 #7ec1ff}
-.code-num{display:inline-block;width:50px;text-align:right;padding-right:12px;color:#8da4c9;user-select:none;cursor:pointer}
-.code-num:hover,.active-line .code-num{color:#96e9cd}
-#dbgNext,#dbgStep,#dbgOut{font-weight:550}
-@media(min-height:771px) and (max-height:840px){.left{gap:11px;padding-top:15px;padding-bottom:15px}#pick{height:79px;gap:2px}label{margin-bottom:5px}}
+.code-row.active-line{background:#173d25;color:#ebfff0;box-shadow:inset 3px 0 var(--green)}
+.code-num{display:inline-block;width:52px;text-align:right;padding-right:12px;color:#6e8879;user-select:none;cursor:pointer}
+.code-num:hover,.active-line .code-num{color:var(--green)}
+dialog{padding:0;border:1px solid #34443c;background:#121818;color:var(--text);border-radius:14px;width:min(542px,93vw);max-height:94vh;box-shadow:0 25px 100px #000a}
+dialog::backdrop{background:#020505bd;backdrop-filter:blur(3px)}
+dialog form,.device-content{padding:22px;display:flex;flex-direction:column;gap:14px}
+dialog .hint,.smallhint{font-size:12px;line-height:1.6;color:var(--dim);margin-top:5px}
+dialog .row>div{min-width:0}
+dialog input:not([type=checkbox]){font:13px var(--mono);height:36px}
+#close,#deviceClose{background:none;border:0;height:30px;padding:6px}
+#keyline,.device-check{font-weight:400;cursor:pointer;font-size:13px;color:#b8c9c0;margin:0}
+.form-section{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--edge)}
+#deviceModal{width:min(554px,92vw)}.device-fields{display:grid;gap:11px}
+.device-help,.install-warning,.device-status,#installConfirm{border:1px solid #30443a;border-radius:8px;padding:11px 13px;font-size:13px;line-height:1.7;background:#111f19;color:#bfd5c5}
+.device-check{display:flex;align-items:center;gap:8px}
+.install-warning{background:#231f14;border-color:#51452b;color:#e6cb93}
+.device-status{color:var(--dim);background:none;border:none;padding:0}
+.device-status.good{color:var(--green)}.device-status.bad{color:#ff9991}
+.device-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+#installConfirm{display:flex;flex-direction:column;gap:12px}#installConfirm h3{color:var(--green)}
+.device-facts{display:grid;grid-template-columns:100px minmax(0,1fr);gap:6px;margin:0}
+.device-facts dt{color:var(--dim)}.device-facts dd{user-select:text;margin:0;overflow-wrap:anywhere}
+#toast{position:fixed;bottom:47px;left:50%;transform:translateX(-50%);color:#c9f8cf;background:#163223;border:1px solid #39674a;padding:10px 19px;border-radius:8px;font-size:13px;box-shadow:0 6px 25px #0006;max-width:90vw;overflow-wrap:anywhere}
+@media(max-width:955px){header{padding:0 17px;gap:8px}.brand{font-size:18px}.credit{display:none}.server>svg{display:none}.server>div{flex-direction:column;gap:1px;align-items:flex-start}#hostline{font-size:12px!important}main{padding:14px 16px 0;gap:13px}.options{padding:16px}#runbox{padding:13px 14px 9px}.bar{padding:0 12px;gap:5px}.runtime-actions button{font-size:12px}.debug-toolbar button{padding:0 6px}}
+@media(max-height:695px){body{grid-template-rows:58px minmax(0,1fr) 34px}main{padding-top:12px}.options{padding-top:12px;gap:11px}#pick{height:86px}#runbox{padding-top:12px;gap:7px}#vscode{height:23px}.bar{height:46px}}
+@media(max-height:605px){body{grid-template-rows:55px minmax(0,1fr) 12px}footer{display:none!important}#pick{height:62px;gap:1px}#pick svg{display:none}.options{gap:8px;padding:10px 14px}.options label{margin-bottom:3px}#runbox #build,.runtime-actions #installDevice{height:36px}#runbox{gap:6px;padding:9px 13px 6px}.runtime-actions button{height:31px}#kind{height:35px}.seg button{height:26px}.line{min-height:36px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head><body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -150,19 +172,21 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <symbol id="plug" viewBox="0 0 24 24"><path d="m10 13 4-4m-7 2-2.5 2.5a4.2 4.2 0 0 0 6 6L13 17m4-4 2.5-2.5a4.2 4.2 0 1 0-6-6L11 7"/></symbol>
 </svg>
 <header>
-<div class="logo"><svg viewBox="0 0 64 64" style="stroke-width:6"><path d="M17 20l12 11-12 11" stroke="#fff"/><path d="M34 43h13" stroke="#9af9e9"/><path d="M37 18h9" stroke="#c8e5ff" stroke-width="4.5"/></svg></div>
-<div class="identity"><div class="brand">VCMacRemoteBuilder</div><div class="credit">Windows 编辑 · Mac 构建 &nbsp; / &nbsp; V.Chord.Yu</div></div>
+<div class="logo"><svg viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></svg></div>
+<div class="identity"><div class="brand"><span>VC</span>MacRemoteBuilder</div><div class="credit">/ V.Chord.Yu</div></div>
 <div class="gap"></div>
 <div class="row server"><svg><use href="#monitor"/></svg><div><div id="hostline">Mac</div><div id="connection">尚未检查</div></div></div>
 <button id="doctor" data-lock><svg><use href="#plug"/></svg>检查连接</button>
 <button id="settings" data-lock><svg><use href="#gear"/></svg>设置</button>
 </header>
 <main>
-<section class="left panel">
-<div class="row"><h2>构建与打包</h2><div class="gap"></div><button class="text" id="sample" data-lock>载入示例</button></div>
-<button id="pick" data-lock><svg><use href="#folder"/></svg><strong id="project">选择项目文件夹</strong><span id="projectPath">或将文件夹拖到窗口中</span></button>
-<div><label for="kind">交付类型</label><select id="kind" data-lock><optgroup label="Xcode 应用构建"><option value="macapp">macOS 应用 · .app + DMG</option><option value="ios">iOS 应用 · 签名 IPA</option><option value="ioscheck">iOS 编译检查 · 未签名 .app + ZIP</option></optgroup><optgroup label="通用工程构建"><option value="auto">自动识别 · CMake / Cargo / Ninja</option><option value="cmake">CMake + Ninja</option><option value="cargo">Cargo · Rust</option><option value="ninja">独立 Ninja</option></optgroup></select></div>
+<section class="left panel"><div class="options">
+<div class="row"><h2>项目</h2><div class="gap"></div><button class="text" id="sample" data-lock>载入示例</button></div>
+<button id="pick" data-lock><svg><use href="#folder"/></svg><strong id="project">选择项目文件夹</strong><span id="projectPath">也可以直接拖入</span></button>
+<div><label for="kind">构建目标</label><select id="kind" data-lock><optgroup label="Xcode 应用构建"><option value="macapp">macOS  ·  APP + DMG</option><option value="ios">iOS  ·  签名 IPA</option><option value="ioscheck">iOS  ·  未签名检查包</option></optgroup><optgroup label="通用工程构建"><option value="auto">自动识别 · CMake / Cargo / Ninja</option><option value="cmake">CMake + Ninja</option><option value="cargo">Cargo · Rust</option><option value="ninja">独立 Ninja</option></optgroup></select></div>
 <div class="mode-note" id="modeNote"><strong id="modeTitle">macOS 应用</strong><span id="modeDetail">在 Mac 上通过 Xcode 构建，取回 .app 与 DMG。</span></div>
+<div><label>构建配置</label><div class="seg"><button data-lock id="Debug" class="sel">Debug</button><button data-lock id="Release">Release</button></div></div>
+<details id="advanced"><summary>构建选项<span id="targetLabel"></span></summary><div class="advanced">
 <div id="schemeBox"><label for="scheme">Xcode Scheme</label><input id="scheme" autocomplete="off" placeholder="留空自动选择" data-lock><p class="smallhint">工程路径与导出设置可在右上角「设置」中填写。</p></div>
 <div id="macTarget">
 <div class="target">
@@ -172,30 +196,36 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 </div>
 </div>
 <div id="iosTarget" hidden><label for="iosmin">最低 iOS 版本</label><input id="iosmin" autocomplete="off" inputmode="decimal" maxlength="8" placeholder="留空使用项目设置" data-lock><p class="smallhint">设备构建，不是 iOS 模拟器。</p></div>
-<div>
 <p hidden id="targetError" role="alert"></p>
-</div>
-<div><label>构建配置</label><div class="seg"><button data-lock id="Debug" class="sel">Debug</button><button data-lock id="Release">Release</button></div></div>
 <div class="row duo"><button id="list" data-lock><svg><use href="#eye"/></svg>上传清单</button><button id="sync" data-lock><svg><use href="#icon-sync"/></svg>仅同步</button></div>
-<div id="runbox"><button class="primary" id="build"><svg viewBox="0 0 24 24" id="play"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg><span id="buildtext">开始编译</span></button>
+</div></details>
+</div><div id="runbox"><button class="primary" id="build"><svg viewBox="0 0 24 24" id="play"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg><span id="buildtext">开始编译</span></button>
 <div class="runtime-actions" id="runtimeActions"><button id="preview" title="在 Mac 桌面或 iOS 模拟器中运行应用" data-lock><svg><use href="#monitor"/></svg>预览</button><button id="debug" title="启动 LLDB，查看源码、变量与调用栈" data-lock><svg><use href="#terminal"/></svg>调试</button><button id="runtimeLogs" title="单独运行应用并持续查看运行日志" data-lock><svg><use href="#eye"/></svg>运行日志</button><button id="installDevice" data-lock title="构建并安装到 iOS 模拟器，或选择已配对真机安装"><span class="device-entry-label"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 5h4M11 19h2"/></svg>安装到 iOS</span><span class="device-entry-detail">模拟器 / 真机</span></button></div>
 <p id="runtimeHint">Mac 桌面运行；调试使用 Debug 配置。</p>
 <button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div>
 </section>
-<section class="console panel" id="console"><div class="row bar"><svg><use href="#terminal"/></svg><button class="text panel-tab" id="logTab" role="tab" aria-selected="true">输出日志</button><button class="text panel-tab" id="debugTab" role="tab" aria-selected="false">调试现场</button><div class="gap"></div>
+<section class="console panel" id="console"><div class="row bar"><svg><use href="#terminal"/></svg><button class="text panel-tab" id="logTab" role="tab" aria-selected="true">终端</button><button class="text panel-tab" id="debugTab" role="tab" aria-selected="false">调试现场</button><div class="gap"></div>
 <button class="text" title="复制日志" id="copy"><svg><use href="#icon-copy"/></svg>复制</button>
 <button class="text" title="清空日志" id="clear"><svg><use href="#trash"/></svg>清空</button></div>
 <div id="strip"></div>
 <div class="screen" id="outputView">
 <div id="blank">
-<svg viewBox="0 0 216 106">
-<defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="5" cy="6" r="1" fill="#3d5475" stroke="none"/></pattern></defs>
-<rect x="0" y="0" width="216" height="106" fill="url(#dots)" stroke="none" opacity=".6"/>
-<g stroke="#759bd9" stroke-width="2.2"><rect x="13" y="28" width="66" height="43" rx="5" fill="#1d2d47"/><path d="M46 71v8M34 80h24"/><path d="m31 42 9 7-9 7m15 0h10" stroke="#91b9ff" stroke-width="3"/></g>
-<path d="M88 52h38m-6-5 6 5-6 5" stroke="#70a3ec" stroke-dasharray="3 5"/><path d="m120 47 6 5-6 5" stroke="#70a3ec"/>
-<g stroke="#6bdbcd" stroke-width="2"><path d="m168 20 30 16v33l-30 17-30-17V36z" fill="#1b3542"/><path d="m138 36 30 17 30-17m-30 17v33m-15-58 30 17v11"/></g>
+<svg class="sigil" viewBox="0 0 280 165" aria-hidden="true">
+<defs>
+<linearGradient id="glass" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#153423"/><stop offset="1" stop-color="#0a1610"/></linearGradient>
+<linearGradient id="signal"><stop stop-color="#31563b" stop-opacity="0"/><stop offset=".35" stop-color="#57bd71"/><stop offset=".72" stop-color="#57bd71"/><stop offset="1" stop-color="#31563b" stop-opacity="0"/></linearGradient>
+<filter id="beam" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.8"/></filter>
+</defs>
+<g stroke="url(#signal)" stroke-width="1.1" opacity=".62"><path d="M3 83h274M16 100h53l18-18h106l18-18h53M16 65h48l18 18h116l18 18h48"/></g>
+<g stroke="#579f66" opacity=".6" stroke-width="1.3"><path d="M60 47V32h15m130 0h15v15M60 119v15h15m130 0h15v-15"/></g>
+<g fill="#14261b" stroke="#3c774b" stroke-width="1.2"><rect x="85" y="49" width="120" height="81" rx="9" opacity=".65"/><rect x="80" y="43" width="120" height="81" rx="9"/></g>
+<rect x="75" y="37" width="120" height="81" rx="9" stroke="#6eed85" fill="url(#glass)" stroke-width="1.6"/>
+<path d="M76 55h118" stroke="#376847" stroke-width="1"/>
+<g stroke="none" fill="#76ff90"><circle cx="87" cy="46" r="2.2"/><circle cx="95" cy="46" r="2.2" opacity=".6"/><circle cx="103" cy="46" r="2.2" opacity=".3"/></g>
+<path d="m114 74 14 12-14 12m23 0h17" stroke="#76ff90" stroke-width="7" filter="url(#beam)" opacity=".35"/>
+<path d="m114 74 14 12-14 12" stroke="#76ff90" stroke-width="4.5"/><path class="cursor" d="M137 98h17" stroke="#76ff90" stroke-width="4.5"/>
 </svg>
-<strong id="hintTitle">把应用交给 Mac 构建</strong><p id="hint">选择 Xcode 项目所在文件夹，或载入示例。<br>从源码同步到应用打包，日志都在这里。</p>
+<strong id="hintTitle">等待构建</strong><p id="hint">选择一个项目，或载入示例。</p>
 </div>
 <pre id="log" hidden></pre>
 </div>
@@ -207,7 +237,7 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 源码只在调试器返回停止事件后显示。</pre></div>
 <div class="debug-details"><div class="inspect"><div class="inspect-title">局部变量</div><pre id="locals">等待停止事件</pre></div><div class="inspect"><div class="inspect-title">调用栈</div><pre id="stack">等待停止事件</pre></div></div>
 </div>
-<div class="row line"><i class="led"></i><span id="state" role="status">就绪</span><span id="time"></span><div class="gap"></div><button class="text" id="outputs"><svg><use href="#folder"/></svg>打开产物目录</button></div>
+<div class="row line"><i class="led"></i><span id="state" role="status">就绪</span><span id="time"></span><div class="gap"></div><button class="text" id="outputs"><svg><use href="#folder"/></svg>产物目录</button></div>
 </section></main>
 <footer class="row"><svg><use href="#icon-sync"/></svg><span id="summary">构建前增量同步 · 成功后自动取回</span><div class="gap"></div><kbd>Ctrl + Shift + B</kbd><span>构建与打包</span></footer>
 <dialog id="modal">
@@ -227,7 +257,7 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <div class="device-content">
 <div class="row"><h2 id="deviceTitle">安装到 iOS</h2><div class="gap"></div><button id="deviceClose" title="关闭安装面板" aria-label="关闭安装面板"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
 <div class="seg"><button id="installSimulatorTab" class="sel" aria-pressed="true">iOS 模拟器</button><button id="installPhysicalTab" aria-pressed="false">iPhone / iPad 真机</button></div>
-<section class="device-fields" id="simulatorInstall"><div class="device-help"><strong>在 Mac 的专用 iPhone 模拟器中安装</strong><br>Xcode 会构建 Simulator Debug 应用，并安装到本程序管理的 iPhone 模拟器。需要已安装兼容的 iOS Simulator runtime，不需要 Team、设备信任或 IPA，也不会把未签名真机 ZIP 当作模拟器应用。</div><p class="install-warning">将替换专用模拟器中相同 Bundle ID 的应用，可能覆盖应用内的更改。点击下方按钮即开始构建与安装。</p></section>
+<section class="device-fields" id="simulatorInstall"><div class="device-help"><strong>安装到 Mac 上的 iPhone 模拟器</strong><br>直接从源码构建，不需要真机、签名团队或 IPA。Mac 需已安装 iOS 模拟器运行时。</div><p class="install-warning">如果有相同 Bundle ID 的应用，新版本会替换它。</p></section>
 <section class="device-fields" id="physicalInstall" hidden>
 <div class="device-help"><strong>先在 Mac 的 Xcode 中准备设备</strong><br>通过 USB 或已配对的网络连接，让 Xcode 识别并信任设备；在设备上开启开发者模式。Mac 还需配置可用的 Team、签名证书和描述文件。此入口安装项目生成的签名 Debug 应用，不接受 ZIP 或 IPA 文件。</div>
 <div><div class="row"><label class="gap" for="deviceSelect">1 · 选择实体设备</label><button class="text" id="refreshDevices">刷新设备</button></div><select id="deviceSelect" disabled><option value="">请先刷新设备，再手动选择</option></select><p class="smallhint" id="deviceDetail">刷新只读取 Mac 能看到的设备，不上传源码；需要登录时请在 OpenSSH 窗口中操作。</p></div>
@@ -254,7 +284,7 @@ let devices=[],deviceIndex=-1,devicePhase='idle',installDecisionSent=false,devic
 const labels={doctor:'检查连接',list:'上传清单',sync:'同步源码',build:'构建与打包',preview:'预览应用',debug:'源码调试',logs:'运行日志',devices:'刷新实体设备',deploy:'真机安装',siminstall:'安装到模拟器'};
 const modes={
  macapp:{title:'macOS 应用 · APP + DMG',detail:'通过 Xcode 构建 macOS 应用，打包为 .app 和 DMG 后自动取回。',xcode:true},
- ios:{title:'iOS 应用 · 签名 IPA',detail:'通过 Xcode 归档并导出签名 IPA。需要有效的签名配置和 ExportOptions.plist。',xcode:true,ios:true},
+ ios:{title:'iOS  ·  签名 IPA',detail:'通过 Xcode 归档并导出签名 IPA。需要有效的签名配置和 ExportOptions.plist。',xcode:true,ios:true},
  ioscheck:{title:'iOS 编译检查 · 未签名',detail:'输出设备用 .app 和 ZIP，仅验证编译。未签名产物不能安装到 iPhone 或 iPad。',xcode:true,ios:true,warning:true},
  auto:{title:'自动识别通用工程',detail:'依次识别 CMakeLists.txt、Cargo.toml、build.ninja；不会自动选择 Xcode 项目。'},
  cmake:{title:'CMake + Ninja',detail:'使用独立构建目录编译，自动识别并取回目标产物。'},
@@ -263,7 +293,7 @@ const modes={
 };
 function normalize(c){return {...c,kind:modes[c.kind]?c.kind:'macapp',scheme:c.scheme??'',project_file:c.project_file??'',export_plist:c.export_plist??'ExportOptions.plist',ios_min:c.ios_min??'',artifacts:c.artifacts??[],arch:c.arch??'x86_64',min_os:c.min_os??'13.0',break_file:c.break_file??'',break_line:Number.isInteger(c.break_line)&&c.break_line>0?c.break_line:0}}
 function mode(){return modes[cfg.kind]||modes.macapp}
-function idleButton(){return mode().xcode?'构建并打包':'开始编译'}
+function idleButton(){return ({macapp:'构建 DMG',ios:'导出 IPA',ioscheck:'编译检查'})[cfg?.kind]||'开始编译'}
 function toast(s){clearTimeout(toastId);$('toast').textContent=s;$('toast').hidden=false;toastId=setTimeout(()=>$('toast').hidden=true,3300)}
 function status(s,mode=''){$('state').textContent=s;$('console').className='console panel '+mode}
 function connect(s,mode=''){$('connection').textContent=s;$('connection').className=mode}
@@ -473,9 +503,9 @@ function render(){
  for(const id of ['Debug','Release']){$(id).classList.toggle('sel',cfg.profile==id);$(id).setAttribute('aria-pressed',cfg.profile==id)}
  const p=cfg.project;
  $('pick').classList.toggle('filled',!!p);$('pick').title=p||'浏览项目文件夹';$('project').textContent=p?p.split(/[\\/]/).filter(Boolean).pop():'选择项目文件夹';
- $('projectPath').textContent=p?'\u200e'+p+'\u200e':'或将文件夹拖到窗口中';
- $('hintTitle').textContent=p?'项目已就绪':'把应用交给 Mac 构建';
- $('hint').textContent=p?'先预览将要上传的源码，再开始构建。产物会在成功后自动取回。':'选择项目所在文件夹，或载入示例。从源码同步到应用打包，日志都在这里。';
+ $('projectPath').textContent=p?'\u200e'+p+'\u200e':'也可以直接拖入';
+ $('hintTitle').textContent=p?'项目就绪':'等待构建';
+ $('hint').textContent=p?'按 Ctrl + Shift + B 构建，日志将在这里显示。':'选择项目文件夹，或载入示例。';
  $('arch').value=cfg.arch;$('minos').value=cfg.min_os;$('iosmin').value=cfg.ios_min;$('scheme').value=cfg.scheme;$('breakFile').value=cfg.break_file;$('breakLine').value=cfg.break_line||'';
  modeUI();target();
 }
@@ -485,7 +515,7 @@ function modeUI(){
  if(!m.xcode&&pane==='debug')showPane('output');
  $('runtimeHint').textContent=m.ios?'预览、调试与运行日志使用 iOS 模拟器，非真机；需要已安装的模拟器运行时。':'在 Mac 桌面运行应用。预览、调试与运行日志均使用独立 Debug 构建。';
  $('macTarget').hidden=!!m.ios;$('iosTarget').hidden=!m.ios;$('schemeBox').hidden=!m.xcode;
- $('modeTitle').textContent=m.title;$('modeDetail').textContent=m.detail;$('modeNote').classList.toggle('warning',!!m.warning);
+ $('kind').title=m.detail;$('scheme').title='工程相对路径和导出配置可在设置中指定';$('modeTitle').textContent=m.title;$('modeDetail').textContent=m.detail;$('modeNote').classList.toggle('warning',!!m.warning);
  $('xcodeSettings').hidden=!m.xcode;$('exportBox').hidden=cfg.kind!=='ios';
  $('artifacts').disabled=!!m.xcode;$('artifacts').placeholder=m.xcode?'Xcode 模式自动收集应用与安装包':'如 bin/demo; lib/libdemo.a';
  if(!active)$('buildtext').textContent=idleButton();
@@ -505,6 +535,8 @@ function target(){
  $('targetError').hidden=!problem;$('targetError').textContent=problem;
  $('minos').classList.toggle('invalid',!!problem&&!mode().ios);$('iosmin').classList.toggle('invalid',!!problem&&!!mode().ios);
  const system=mode().ios?('iOS '+(icanon?icanon+'+':'项目设置')+' · ARM64 设备'):('macOS '+canon+'+ · '+(a==='arm64'?'ARM64':'Intel x86_64'));
+ $('targetLabel').textContent=mode().ios?'iOS '+(cfg.ios_min?cfg.ios_min+'+':'跟随工程'):(cfg.arch==='arm64'?'ARM64':'Intel')+' · '+cfg.min_os+'+';
+ if(problem)$('advanced').open=true;
  $('summary').textContent=problem?'请检查目标版本':(system+' · '+cfg.jobs+' 路并行 · 增量同步');
  return !problem;
 }
@@ -514,7 +546,7 @@ $('iosmin').oninput=target;$('iosmin').onblur=()=>{if(target())$('iosmin').value
 function run(a){
  if(active||!cfg)return;
  if(['preview','debug','logs'].includes(a)&&!mode().xcode){toast('预览、调试和运行日志仅支持 Xcode 应用。');return}
- if(a!=='doctor'&&!target()){$(mode().ios?'iosmin':'minos').focus();return}
+ if(a!=='doctor'&&!target()){$('advanced').open=true;$(mode().ios?'iosmin':'minos').focus();return}
  if(a!=='doctor'&&!cfg.project){toast('请先选择项目文件夹，也可以载入示例。');return}
  if(a==='debug'){try{breakpoint()}catch(e){showPane('debug');toast(e.message);return}}
  clearLog();clearDebugger();if(a==='debug'){debugPhase='starting';showPane('debug')}else showPane('output');lock(a);status(labels[a]+'中','busy');append('› '+labels[a]+'\n','info');

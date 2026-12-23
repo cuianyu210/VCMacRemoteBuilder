@@ -53,7 +53,7 @@ Check it from the Mac terminal:
 /bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null && node --version && xcodebuild -version && xcodebuild -showsdks'
 ```
 
-The desktop interface is currently in Simplified Chinese. The instructions below describe controls by position and function. In the upper-right settings panel, enter the host, port, username and DevKit directory. The defaults are `127.0.0.1`, `2222`, `builder` and `DevKit`. The directory is relative to the Mac account's home. For a physical Mac the SSH port is usually 22.
+The desktop interface is currently in Simplified Chinese. Expand the row below the Debug and Release selector to change the architecture, deployment version or scheme, review the upload list, or sync without building. The instructions below describe controls by position and function. In the upper-right settings panel, enter the host, port, username and DevKit directory. The defaults are `127.0.0.1`, `2222`, `builder` and `DevKit`. The directory is relative to the Mac account's home. For a physical Mac the SSH port is usually 22.
 
 Use the connection check next to settings. On first connection, compare the host fingerprint with the Mac before accepting it. Type your password only in the OpenSSH prompt. For key-only mode, configure your SSH key or agent first. The app does not save your password.
 

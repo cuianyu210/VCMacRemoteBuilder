@@ -155,7 +155,8 @@ fn launch() -> Result<()> {
     let proxy = ev.create_proxy();
     let icon = Icon::from_rgba(include_bytes!("../assets/icon.rgba").to_vec(), 64, 64).ok();
     let window = WindowBuilder::new()
-        .with_title("VCMacRemoteBuilder  ·  V.Chord.Yu")
+        .with_title("VCMacRemoteBuilder")
+        .with_theme(Some(tao::window::Theme::Dark))
         .with_inner_size(LogicalSize::new(1140., 775.))
         .with_min_inner_size(LogicalSize::new(800., 575.))
         .with_window_icon(icon.clone())
@@ -168,6 +169,7 @@ fn launch() -> Result<()> {
     let drag = proxy.clone();
     let opening = std::cell::Cell::new(true);
     let view = WebViewBuilder::new_with_web_context(&mut context)
+        .with_background_color((8, 11, 12, 255))
         .with_html(include_str!("../assets/ui.html"))
         .with_devtools(false)
         .with_navigation_handler(move |uri| {

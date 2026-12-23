@@ -6,11 +6,10 @@ def dist(x,y,a,b,c,d):
     return (x-a-t*vx)**2+(y-b-t*vy)**2
 def paint(x,y):
     if max(0,abs(x-32)-16)**2+max(0,abs(y-32)-16)**2>14**2: return (0,0,0,0)
-    t=0.37*x/64+0.63*y/64
-    bg=(int(76-44*t),int(154-92*t),int(255-26*t),255)
-    if min(dist(x,y,17,20,29,31),dist(x,y,29,31,17,42))<3.1**2:return (255,255,255,255)
-    if dist(x,y,34,43,47,43)<3**2:return (137,248,232,255)
-    if dist(x,y,37,18,46,18)<2.3**2:return (172,210,255,255)
+    if max(0,abs(x-32)-16)**2+max(0,abs(y-32)-16)**2>11.7**2:return (62,172,92,255)
+    bg=(13,26,20,255)
+    if min(dist(x,y,16,19,28,31),dist(x,y,28,31,16,43))<3.1**2:return (118,255,144,255)
+    if dist(x,y,34,44,48,44)<3**2:return (118,255,144,255)
     return bg
 def image(n):
     b=bytearray()
