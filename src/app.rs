@@ -1,0 +1,261 @@
+use anyhow::{anyhow, ensure, Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    thread,
+    time::Instant,
+};
+use tao::{
+    dpi::LogicalSize,
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoopBuilder},
+    platform::windows::WindowBuilderExtWindows,
+    window::{Icon, WindowBuilder},
+};
+use windows::{
+    core::{w, HSTRING},
+    Win32::{
+        System::Console::{AttachConsole, ATTACH_PARENT_PROCESS},
+        UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR},
+    },
+};
+use wry::{DragDropEvent, NewWindowResponse, WebContext, WebViewBuilder};
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    project: String,
+    kind: String,
+    profile: String,
+    arch: String,
+    min_os: String,
+    jobs: u32,
+    artifacts: Vec<String>,
+    host: String,
+    port: u16,
+    user: String,
+    devkit: String,
+    batch: bool,
+    output: String,
+}
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            project: String::new(),
+            kind: "auto".into(),
+            profile: "Debug".into(),
+            arch: "x86_64".into(),
+            min_os: "13.0".into(),
+            jobs: 6,
+            artifacts: vec![],
+            host: "127.0.0.1".into(),
+            port: 2222,
+            user: "builder".into(),
+            devkit: "DevKit".into(),
+            batch: false,
+            output: String::new(),
+        }
+    }
+}
+enum Ui {
+    Ipc(String),
+    Show(Value),
+    Finished(Value),
+    Drag(String),
+    Fatal,
+}
+fn notify_error(s: &str) {
+    unsafe {
+        let _ = MessageBoxW(None, &HSTRING::from(s), w!("MacBuild"), MB_ICONERROR);
+    }
+}
+fn launch() -> Result<()> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let test = args.first().map(String::as_str) == Some("--ui-check");
+    let _scratch = if test {
+        Some(
+            tempfile::Builder::new()
+                .prefix("gui-test-")
+                .tempdir_in(env::current_dir()?)?,
+        )
+    } else {
+        None
+    };
+    let base = if let Some(t) = &_scratch {
+        t.path().to_path_buf()
+    } else {
+        PathBuf::from(env::var_os("LOCALAPPDATA").context("无法定位本地应用目录")?)
+            .join("WinMacBuild")
+            .join("Desktop")
+    };
+    fs::create_dir_all(&base)?;
+    let settings = base.join("settings.json");
+    if args.first().map(String::as_str) == Some("--task") {
+        let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+        let id = args.get(1).context("缺少工作区编号")?;
+        ensure!(
+            id.len() == 20 && id.bytes().all(|b| b.is_ascii_hexdigit()),
+            "无效工作区"
+        );
+        let cfg: Config = serde_json::from_slice(&fs::read(
+            base.join("Workspaces").join(format!("{id}.json")),
+        )?)?;
+        let send: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|s| {
+            use std::io::Write;
+            let _ = std::io::stdout().write_all(s.as_bytes());
+            let _ = std::io::stdout().flush();
+        });
+        let result = engine::run(
+            &cfg,
+            "build",
+            &setup::results(&base, &cfg),
+            send,
+            Arc::new(AtomicBool::new(false)),
+        );
+        if let Err(e) = result {
+            eprintln!("[MacBuild] {e:#}");
+            std::process::exit(1)
+        }
+        return Ok(());
+    }
+    let mut config: Config = if settings.exists() {
+        serde_json::from_slice(&fs::read(&settings)?).context("本地设置文件有误")?
+    } else {
+        Config::default()
+    };
+    if let Some(folder) = args.first().filter(|a| Path::new(a).is_dir()) {
+        config.project = folder.clone();
+        config.kind = "auto".into();
+        config.artifacts.clear();
+    }
+    let ev = EventLoopBuilder::<Ui>::with_user_event().build();
+    let proxy = ev.create_proxy();
+    let icon = Icon::from_rgba(include_bytes!("../assets/icon.rgba").to_vec(), 64, 64).ok();
+    let window = WindowBuilder::new()
+        .with_title("MacBuild  ·  远程编译")
+        .with_inner_size(LogicalSize::new(1080., 712.))
+        .with_min_inner_size(LogicalSize::new(800., 575.))
+        .with_window_icon(icon.clone())
+        .with_taskbar_icon(icon)
+        .with_visible(!test)
+        .with_drag_and_drop(false)
+        .build(&ev)?;
+    let mut context = WebContext::new(Some(base.join("WebView")));
+    let ipc = proxy.clone();
+    let drag = proxy.clone();
+    let opening = std::cell::Cell::new(true);
+    let view = WebViewBuilder::new_with_web_context(&mut context)
+        .with_html(include_str!("../assets/ui.html"))
+        .with_devtools(false)
+        .with_navigation_handler(move |uri| {
+            (uri.starts_with("data:text/html;charset=utf-8;base64,") || uri == "about:blank")
+                && opening.replace(false)
+        })
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+        .with_drag_drop_handler(move |e| {
+            if let DragDropEvent::Drop { paths, .. } = e {
+                if let Some(path) = paths.into_iter().find(|p| p.is_dir()) {
+                    let _ = drag.send_event(Ui::Drag(path.to_string_lossy().to_string()));
+                }
+            }
+            true
+        })
+        .with_ipc_handler(move |r| {
+            let _ = ipc.send_event(Ui::Ipc(r.body().clone()));
+        })
+        .build(&window)
+        .context("启动界面失败，请确认系统已安装 Microsoft Edge WebView2")?;
+    let mut active: Option<Arc<AtomicBool>> = None;
+    let mut latest: Option<PathBuf> = None;
+    let mut closing = false;
+    if test {
+        let p = proxy.clone();
+        thread::spawn(move || {
+            thread::sleep(std::time::Duration::from_secs(16));
+            let _ = p.send_event(Ui::Fatal);
+        });
+    }
+    ev.run(move |event,_,flow|{
+        let _keep=(&window,&context,&_scratch);
+        *flow=ControlFlow::Wait;
+        let send=|v:Value|{let _=view.evaluate_script(&format!("window.receive({});",v));};
+        match event{
+            Event::WindowEvent{event:WindowEvent::CloseRequested,..}=>{
+                if let Some(flag)=&active{closing=true;flag.store(true,Ordering::Relaxed);}else{*flow=ControlFlow::Exit;}
+            }
+            Event::UserEvent(Ui::Show(v))=>send(v),
+            Event::UserEvent(Ui::Finished(v))=>{
+                active=None;
+                if let Some(path)=v["dir"].as_str(){latest=Some(PathBuf::from(path));}
+                send(v);
+                if closing{*flow=ControlFlow::Exit;}
+            }
+            Event::UserEvent(Ui::Drag(s))=>if active.is_none(){send(json!({"op":"project","path":s}))},
+            Event::UserEvent(Ui::Ipc(s))=>{
+                let handle=(||->Result<()>{
+                    let msg:Value=serde_json::from_str(&s)?;
+                    let op=msg["op"].as_str().context("未知请求")?;
+                    match op{
+                        "ready"=>send(json!({"op":"init","cfg":config,"test":test,"home":base})),
+                        "verified" if test=>{
+                            if msg["ok"]==true {*flow=ControlFlow::Exit;}
+                            else {*flow=ControlFlow::ExitWithCode(6);}
+                        }
+                        "cancel"=>if let Some(f)=&active {f.store(true,Ordering::Relaxed);},
+                        "results"=>{
+                            let path=latest.clone().unwrap_or_else(||setup::results(&base,&config));
+                            fs::create_dir_all(&path)?;native::reveal(&path)?;
+                        }
+                        "choose"|"output"|"sample" if active.is_none()=>{
+                            let path=if op=="sample"{Some(setup::sample(&base)?)}else{native::pick_folder()?};
+                            if let Some(path)=path{send(json!({"op":if op=="output"{"output"}else{"project"},"path":path}));}
+                        }
+                        "run"|"save"|"vscode" if active.is_none()=>{
+                            let cfg:Config=serde_json::from_value(msg["cfg"].clone()).context("请填写正确的设置")?;
+                            ensure!((1..=128).contains(&cfg.jobs)&&cfg.port>0,"请检查端口和并行任务数");
+                            ensure!(cfg.output.is_empty()||Path::new(&cfg.output).is_absolute(),"产物目录需要是绝对路径");
+                            let action=msg["action"].as_str().unwrap_or("").to_string();
+                            if test && !(op=="run"&&action=="list"){return Err(anyhow!("测试模式只支持预览"))}
+                            if op!="run" || action=="build" { engine::validate_target(&cfg)?; }
+                            if config.project!=cfg.project||config.output!=cfg.output||config.profile!=cfg.profile||config.kind!=cfg.kind||config.arch!=cfg.arch||config.min_os!=cfg.min_os{latest=None;}
+                            setup::save(&settings,&cfg)?;
+                            config=cfg.clone();
+                            if op=="save"{send(json!({"op":"saved"}));return Ok(());}
+                            if op=="vscode"{let t=setup::open_vscode(&base,&cfg)?;send(json!({"op":"info","text":t}));return Ok(());}
+                            ensure!(["doctor","build","list","sync"].contains(&action.as_str()),"未知操作");
+                            let p=proxy.clone();let p2=proxy.clone();let token=Arc::new(AtomicBool::new(false));active=Some(token.clone());
+                            let out=setup::results(&base,&cfg);
+                            thread::spawn(move||{
+                                let start=Instant::now();
+                                let emit:Arc<dyn Fn(&str)+Send+Sync>=Arc::new(move |s|{
+                                    let _=p.send_event(Ui::Show(json!({"op":"log","text":s})));
+                                });
+                                let result=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||engine::run(&cfg,&action,&out,emit,token.clone()))).unwrap_or_else(|_|Err(anyhow!("构建任务异常结束")));
+                                let ok=result.is_ok();let error=result.as_ref().err().map(|e|format!("{e:#}"));
+                                let dir=result.ok().flatten();
+                                let _=p2.send_event(Ui::Finished(json!({"op":"done","action":action,"ok":ok,"error":error,"dir":dir,"cancelled":token.load(Ordering::Relaxed),"seconds":start.elapsed().as_secs_f64()})));
+                            });
+                        }
+                        _=>{}
+                    } Ok(())
+                })();
+                if let Err(e)=handle{send(json!({"op":"error","text":format!("{e:#}")}));}
+            }
+            Event::UserEvent(Ui::Fatal) if test=>*flow=ControlFlow::ExitWithCode(8),
+            _=>{}
+        }
+    });
+}
+fn main() {
+    if let Err(e) = launch() {
+        if !env::args().any(|a| a == "--ui-check") {
+            notify_error(&format!("{e:#}"));
+        }
+        std::process::exit(1);
+    }
+}

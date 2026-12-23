@@ -1,0 +1,301 @@
+<!doctype html><html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>MacBuild</title>
+<style>
+:root{color-scheme:light;--ink:#172239;--sub:#65748e;--edge:#dce3ee;--blue:#265fe6;--sans:"Segoe UI Variable","Microsoft YaHei UI","Microsoft YaHei",sans-serif;--mono:Consolas,"Cascadia Mono","Microsoft YaHei UI",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5fa;font:14px var(--sans);color:var(--ink);height:100vh;user-select:none;min-width:735px;min-height:540px;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit;outline:none}
+button,.btn{border:1px solid var(--edge);padding:0 14px;height:37px;display:inline-flex;gap:8px;align-items:center;justify-content:center;background:white;border-radius:8px;cursor:pointer;font-weight:500;transition:background .15s,color .15s;white-space:nowrap}
+button:hover{background:#f4f7fc;border-color:#becce2;color:#204ec2}button:active{transform:translateY(1px)} button:disabled{cursor:default;opacity:.5;transform:none}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #5892ff66;outline-offset:1px}
+input,select,textarea{border:1px solid #d2dcea;background:white;border-radius:8px;padding:8px 11px;height:39px;width:100%;min-width:0}
+input[type=checkbox]{height:16px;width:16px;margin:0;accent-color:var(--blue)}
+select{cursor:pointer}
+svg{width:17px;height:17px;flex-shrink:0;vertical-align:middle;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.row{display:flex;align-items:center;gap:10px}.gap{flex:1}.text{color:var(--blue);font-size:13px;background:none;border:0;padding:0 3px;height:28px}.text:hover{background:#edf3ff}
+.primary{background:var(--blue);color:white;border-color:transparent;box-shadow:0 2px 5px #0e4dca21;font-weight:600}
+.primary:hover{background:#164fce;color:white;border-color:transparent}
+header{display:flex;align-items:center;height:75px;flex-shrink:0;gap:12px;background:white;border-bottom:1px solid var(--edge);padding:0 26px}
+.logo{width:38px;height:38px;background:linear-gradient(135deg,#4c9bff,#2446ea);border-radius:11px;box-shadow:0 2px 5px #255bec28}
+.logo svg{width:100%;height:100%}
+.brand{font-size:23px;letter-spacing:-.8px;font-weight:680}
+.server{border-right:1px solid var(--edge);padding-right:18px;margin-right:4px;gap:8px;min-width:0}
+.server div{min-width:0}.server svg{width:19px;height:19px;color:var(--sub)}
+#hostline{font:14px var(--mono);max-width:min(31vw,350px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text}
+#connection{font-size:12px;color:var(--sub);margin-top:3px;display:flex;align-items:center;gap:7px}
+#connection:before,.led{content:"";width:7px;height:7px;display:inline-block;border-radius:50%;background:#9aa9c2}
+#connection.good{color:#107c60}#connection.good:before,.good .led{background:#30c594}
+#connection.bad{color:#bd413b}#connection.bad:before,.bad .led{background:#ff8781}
+#connection.checking:before,.busy .led{background:#6aa8ff;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.35}}
+#settings{padding:0 11px}
+main{display:grid;grid-template-columns:clamp(308px,36.8vw,423px) minmax(0,1fr);padding:22px 25px 16px;gap:20px;min-height:0;flex:1}
+.panel{border-radius:15px;box-shadow:0 3px 7px #162f6005;overflow:hidden}
+.left{border:1px solid var(--edge);background:white;padding:22px;display:flex;flex-direction:column;gap:17px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.left>*{flex-shrink:0}
+h2,h3,p{margin:0}
+h2{font-size:17px;font-weight:650}h3{font-size:14px;font-weight:600}
+#pick{display:flex;flex-direction:column;gap:6px;height:clamp(96px,19vh,159px);padding:12px 16px;width:100%;background:#f6f9ff;border:1.5px dashed #b5c9f6;border-radius:11px;color:var(--blue);min-width:0}
+#pick:hover{background:#edf4ff;border-color:var(--blue)}
+#pick strong{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:block}
+#pick span{font-size:12px;color:var(--sub);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;direction:rtl;text-align:left}
+#pick svg{height:33px;width:33px;stroke-width:1.55;margin-bottom:3px}
+#pick.filled{border:1px solid #cddcfa;white-space:normal}
+#pick.filled strong{white-space:nowrap}
+label{display:block;font-size:13px;color:#3e4c64;font-weight:550;margin-bottom:7px}
+#kind{font-size:14px}
+.seg{display:flex;gap:4px;background:#eff3f9;padding:4px;border-radius:9px}
+.seg button{flex:1;border:1px solid transparent;background:none;color:#57647b;height:32px}
+.seg button.sel{border-color:#dce3ef;background:#fff;color:var(--blue);font-weight:600;box-shadow:0 1px 3px #13284b0e}
+.duo button{flex:1;font-size:13px;min-width:0;padding:0 8px}
+#build{height:45px;width:100%;font-size:15px;border-radius:9px;gap:9px}
+#build.stop{background:#c63c49}
+#vscode{color:#455775;border:0;font-weight:500;width:100%;font-size:13px;height:29px;margin-top:9px}
+#vscode svg{color:#147dd0}
+#runbox{margin-top:auto;padding-top:4px}
+.console{background:#121b2b;display:flex;flex-direction:column;min-width:0;color:#e0eaff;border:1px solid #152239;position:relative}
+.bar{height:56px;padding:0 18px 0 20px;background:#182338;flex-shrink:0;border-bottom:1px solid #29364c}
+.bar>svg{color:#93abd0;width:19px;height:19px}
+.bar h3{color:#eef4ff;letter-spacing:.3px}
+.bar button{color:#bac9e1;height:30px;padding:0 6px;font-size:12px;gap:5px}
+.bar button svg{width:15px;height:15px}
+.bar button:hover{background:#263851;color:white}
+.screen{flex:1;position:relative;min-height:0;display:flex;min-width:0}
+#blank{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:10px 18px}
+#blank strong{font-weight:550;font-size:16px;color:#d1dcf2;margin-top:6px}
+#blank p{font-size:13px;color:#93a5c0;line-height:1.7;text-align:center}
+#blank svg{width:205px;height:100px}
+#log{font:13px/1.75 var(--mono);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;padding:17px 20px;overflow:auto;width:100%;color:#c5d4ec;scrollbar-color:#3c506e transparent;scrollbar-width:thin}
+#log span.ok{color:#72e5bc}#log span.info{color:#8dbdff}#log span.err{color:#ff9f9e}
+#strip{height:2px;position:relative;overflow:hidden}
+.busy #strip:after{content:"";background:#5499ff;width:36%;height:100%;position:absolute;animation:flow 1.5s ease-in-out infinite}
+@keyframes flow{from{left:-40%}to{left:110%}}
+.line{min-height:46px;border-top:1px solid #29364c;color:#a9bddc;padding:0 18px;gap:9px;font-size:12px}
+#time{font:13px var(--mono);color:#99adca}
+.good #state{color:#74deba}.bad #state{color:#ffaba7}
+#outputs{color:#b0ccff;gap:6px;height:28px}#outputs:hover{background:#24344c}
+footer{padding:0 27px 16px;color:#637490;font-size:12px}
+footer svg{width:15px;height:15px}
+kbd{font:12px var(--mono);border:1px solid #d2dbe9;padding:3px 6px;border-radius:5px;background:#fff;color:#556888}
+dialog{width:min(530px,94vw);padding:0;border:1px solid var(--edge);border-radius:15px;color:var(--ink);max-height:95vh;box-shadow:0 24px 70px #0e21494a}
+dialog::backdrop{background:#101d344d;backdrop-filter:blur(2px)}
+dialog form{padding:22px;display:flex;flex-direction:column;gap:14px}
+dialog .row>div{min-width:0}dialog .row{gap:12px}
+dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
+#keyline{margin:1px 0 0;cursor:pointer;font-weight:400;font-size:13px}
+#close{border:none;padding:6px;height:30px}
+#toast{position:fixed;left:50%;bottom:43px;transform:translateX(-50%);background:#20324f;color:white;border-radius:9px;font-size:13px;padding:12px 19px;box-shadow:0 4px 24px #14254030;max-width:85vw;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-height:675px){header{height:63px}main{padding:14px 19px 12px;gap:14px}.left{gap:11px;padding:15px 18px}#pick{height:105px}#build{height:39px}footer{padding:0 22px 10px}#vscode{margin-top:5px}#pick svg{height:28px;width:28px}}
+@media(max-height:600px){#pick{height:85px;gap:3px}#pick svg{height:22px;width:22px;margin:0}.left{gap:8px;padding:12px 16px}.seg button{height:27px}label{margin-bottom:5px}#runbox{padding-top:0}footer{display:none}.duo button,#kind{height:33px}}
+@media(max-width:900px){header{padding:0 16px;gap:9px}main{padding-left:15px;padding-right:15px;gap:14px}.left{padding-left:16px;padding-right:16px}.bar{padding:0 11px}.bar button{font-size:0;gap:0}.bar button svg{width:16px;height:16px}.brand{font-size:21px}.server{padding-right:10px}}
+.left{gap:clamp(10px,1.85vh,15px);padding:18px 21px}
+#pick{height:clamp(74px,13.5vh,115px);gap:4px;padding:6px 14px}
+#pick svg{width:26px;height:26px;margin-bottom:0}
+.target{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(105px,1fr);gap:12px}
+.target label{white-space:nowrap}.target>div{min-width:0}
+#arch{font-size:13px;padding-left:8px;padding-right:0}
+#minos{font-family:var(--mono);font-size:15px}
+#minos.invalid{border-color:#c93f4a;background:#fff7f7}
+#targetError{margin-top:6px;color:#b22c38;font-size:12px}
+@media(max-width:900px){.left{padding:15px}.target{gap:8px}.target label{font-size:12px}}
+@media(max-height:675px){.left{gap:8px;padding-top:12px;padding-bottom:12px}#pick{height:74px;gap:1px}#pick svg{height:21px}#minos,#arch,#kind{height:34px;padding-top:5px;padding-bottom:5px}label{margin-bottom:4px}.seg button{height:27px}#runbox{padding-top:0}#vscode{height:26px}}
+@media(max-height:600px){.left{gap:7px}#pick{height:60px}#pick svg{display:none}#build{height:36px}#minos,#arch,#kind{height:31px}#vscode{height:24px}}
+</style>
+</head><body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8M6 8l3 2-3 2m6 0h4"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.6-2 .9-2.5-.9-2 3.5 2 2.1v3.6l-2 2.1 2 3.5 2.5-.9 2 .9L10 22h4l.7-2.6 2-.9 2.5.9 2-3.5-2-2.1v-3.6l2-2.1-2-3.5-2.5.9-2-.9L14 2z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18V5a1.5 1.5 0 0 1 1.5-1.5h5.5l2.6 3H19q2 0 2 2V10M3 20h16q1.2 0 1.5-1.3l2-7A1.4 1.4 0 0 0 21 10H6l-3.5 9q0 1 .5 1Z"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+<symbol id="sync" viewBox="0 0 24 24"><path d="M4 9a8.3 8.3 0 0 1 14.5-3L21 9m0-6v6h-6M20 15a8.3 8.3 0 0 1-14.5 3L3 15m0 6v-6h6"/></symbol>
+<symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h8"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10q0 2 2 2h1"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7"/></symbol>
+<symbol id="plug" viewBox="0 0 24 24"><path d="m10 13 4-4m-7 2-2.5 2.5a4.2 4.2 0 0 0 6 6L13 17m4-4 2.5-2.5a4.2 4.2 0 1 0-6-6L11 7"/></symbol>
+</svg>
+<header>
+<div class="logo"><svg viewBox="0 0 64 64" style="stroke-width:6"><path d="M17 20l12 11-12 11" stroke="#fff"/><path d="M34 43h13" stroke="#9af9e9"/><path d="M37 18h9" stroke="#c8e5ff" stroke-width="4.5"/></svg></div>
+<div class="brand">MacBuild</div>
+<div class="gap"></div>
+<div class="row server"><svg><use href="#monitor"/></svg><div><div id="hostline">Mac</div><div id="connection">尚未检查</div></div></div>
+<button id="doctor" data-lock><svg><use href="#plug"/></svg>检查连接</button>
+<button id="settings" data-lock><svg><use href="#gear"/></svg>设置</button>
+</header>
+<main>
+<section class="left panel">
+<div class="row"><h2>构建项目</h2><div class="gap"></div><button class="text" id="sample" data-lock>载入示例</button></div>
+<button id="pick" data-lock><svg><use href="#folder"/></svg><strong id="project">选择项目文件夹</strong><span id="projectPath">或将文件夹拖到窗口中</span></button>
+<div><label for="kind">构建方式</label><select id="kind" data-lock><option value="auto">自动识别</option><option value="cmake">CMake + Ninja</option><option value="cargo">Cargo · Rust</option><option value="ninja">独立 Ninja</option></select></div>
+<div>
+<div class="target">
+<div><label for="arch">目标架构</label><select id="arch" data-lock><option value="arm64">Apple 芯片 · ARM64</option><option value="x86_64">Intel · x86_64</option></select></div>
+<div><label for="minos">最低 macOS 版本</label><input id="minos" list="releases" autocomplete="off" inputmode="decimal" maxlength="8" placeholder="13.0" data-lock title="填写目标 Mac 需要支持的最低版本，例如 13.0 或 14.4。"></div>
+<datalist id="releases"><option value="10.15"><option value="11.0"><option value="12.0"><option value="13.0"><option value="14.0"><option value="15.0"><option value="26.0"></datalist>
+</div>
+<p hidden id="targetError" role="alert"></p>
+</div>
+<div><label>构建配置</label><div class="seg"><button data-lock id="Debug" class="sel">Debug</button><button data-lock id="Release">Release</button></div></div>
+<div class="row duo"><button id="list" data-lock><svg><use href="#eye"/></svg>预览文件</button><button id="sync" data-lock><svg><use href="#sync"/></svg>仅同步</button></div>
+<div id="runbox"><button class="primary" id="build"><svg viewBox="0 0 24 24" id="play"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg><span id="buildtext">开始编译</span></button>
+<button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div>
+</section>
+<section class="console panel" id="console"><div class="row bar"><svg><use href="#terminal"/></svg><h3>构建日志</h3><div class="gap"></div>
+<button class="text" title="复制日志" id="copy"><svg><use href="#copy"/></svg>复制</button>
+<button class="text" title="清空日志" id="clear"><svg><use href="#trash"/></svg>清空</button></div>
+<div id="strip"></div>
+<div class="screen">
+<div id="blank">
+<svg viewBox="0 0 216 106">
+<defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="5" cy="6" r="1" fill="#3d5475" stroke="none"/></pattern></defs>
+<rect x="0" y="0" width="216" height="106" fill="url(#dots)" stroke="none" opacity=".6"/>
+<g stroke="#759bd9" stroke-width="2.2"><rect x="13" y="28" width="66" height="43" rx="5" fill="#1d2d47"/><path d="M46 71v8M34 80h24"/><path d="m31 42 9 7-9 7m15 0h10" stroke="#91b9ff" stroke-width="3"/></g>
+<path d="M88 52h38m-6-5 6 5-6 5" stroke="#70a3ec" stroke-dasharray="3 5"/><path d="m120 47 6 5-6 5" stroke="#70a3ec"/>
+<g stroke="#6bdbcd" stroke-width="2"><path d="m168 20 30 16v33l-30 17-30-17V36z" fill="#1b3542"/><path d="m138 36 30 17 30-17m-30 17v33m-15-58 30 17v11"/></g>
+</svg>
+<strong id="hintTitle">等待选择项目</strong><p id="hint">选择本地项目，或载入示例试一试。<br>编译日志和产物路径会显示在这里。</p>
+</div>
+<pre id="log" hidden></pre>
+</div>
+<div class="row line"><i class="led"></i><span id="state" role="status">就绪</span><span id="time"></span><div class="gap"></div><button class="text" id="outputs"><svg><use href="#folder"/></svg>打开产物目录</button></div>
+</section></main>
+<footer class="row"><svg><use href="#sync"/></svg><span id="summary">编译前增量同步 · 成功后自动取回</span><div class="gap"></div><kbd>Ctrl + Shift + B</kbd><span>开始编译</span></footer>
+<dialog id="modal">
+<form id="form">
+<div class="row"><h2>构建设置</h2><div class="gap"></div><button id="close" type="button" title="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+<div class="row"><div class="gap"><label for="host">SSH 主机</label><input id="host" required pattern="[A-Za-z0-9._\-]+"></div><div style="width:90px"><label for="port">端口</label><input id="port" type="number" min="1" max="65535" required></div>
+<div style="width:138px"><label for="user">Mac 用户名</label><input id="user" required pattern="[A-Za-z0-9._\-]+"></div></div>
+<div><label for="devkit">DevKit 目录（相对于 Mac 用户主目录）</label><input id="devkit" required></div>
+<div><label for="output">Windows 产物目录</label><div class="row"><input id="output" placeholder="默认存放在本地应用数据目录"><button type="button" id="chooseOutput">浏览</button></div></div>
+<div class="row"><div class="gap"><label for="artifacts">指定产物（留空自动识别）</label><input id="artifacts" placeholder="如 bin/demo; lib/libdemo.a"></div><div style="width:110px"><label for="jobs">并行任务数</label><input id="jobs" type="number" min="1" max="128" required></div></div>
+<div><label class="row" id="keyline"><input type="checkbox" id="batch">仅使用已配置的密钥，不弹出登录窗口</label>
+<p class="hint">默认由 Windows OpenSSH 提示登录，MacBuild 不保存密码。<br>新主机请先点「检查连接」并核对指纹。</p></div>
+<div class="row"><button type="button" class="text" id="defaults">恢复默认设置</button><div class="gap"></div><button type="submit" class="primary">保存设置</button></div>
+</form></dialog>
+<div id="toast" hidden></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),post=(op,data={})=>window.ipc.postMessage(JSON.stringify({op,...data}));
+let cfg,active='',start=0,timer,test=false,history='',toastId,raw='';
+const labels={doctor:'检查连接',list:'预览文件',sync:'同步源码',build:'远程编译'};
+function toast(s){clearTimeout(toastId);$('toast').textContent=s;$('toast').hidden=false;toastId=setTimeout(()=>$('toast').hidden=true,3300)}
+function status(s,mode=''){$('state').textContent=s;$('console').className='console panel '+mode}
+function connect(s,mode=''){$('connection').textContent=s;$('connection').className=mode}
+function elapsed(n){$('time').textContent=n.toFixed(1)+' s'}
+function lock(a){
+ active=a; document.querySelectorAll('[data-lock]').forEach(x=>x.disabled=!!a);
+ $('build').classList.toggle('stop',!!a);$('build').disabled=false;
+ $('play').style.display=a?'none':'block';$('buildtext').textContent=a?'取消任务':'开始编译';
+ clearInterval(timer);if(a){start=performance.now();elapsed(0);timer=setInterval(()=>elapsed((performance.now()-start)/1000),200)}
+}
+function clearLog(){raw='';$('log').replaceChildren();$('log').hidden=true;$('blank').hidden=false}
+function append(text,tone){
+ if(!text)return;
+ text=text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'').replace(/\r\n?/g,'\n').replaceAll('\\\\?\\','');
+ $('blank').hidden=true;const l=$('log');l.hidden=false;
+ const bottom=l.scrollHeight-l.scrollTop-l.clientHeight<50;
+ raw+=text;
+ if(raw.length>500000||l.childNodes.length>3800){raw=raw.slice(-320000);l.textContent=raw}
+ else{
+ const n=document.createElement('span');n.className=tone||(/error:|failed:|fatal:|permission denied|connection refused/i.test(text)?'err':/^\[(完成|成功|产物|同步完成)\]/.test(text)?'ok':/^\[|^\$/.test(text)?'info':'');
+ n.textContent=text;l.appendChild(n)}
+ if(bottom)l.scrollTop=l.scrollHeight;
+}
+function render(){
+ $('hostline').textContent=cfg.user+'@'+cfg.host+':'+cfg.port;$('hostline').title=$('hostline').textContent;
+ $('kind').value=cfg.kind;
+ for(const id of ['Debug','Release']){$(id).classList.toggle('sel',cfg.profile==id);$(id).setAttribute('aria-pressed',cfg.profile==id)}
+ const p=cfg.project;
+ $('pick').classList.toggle('filled',!!p);$('pick').title=p||'浏览项目文件夹';$('project').textContent=p?p.split(/[\\/]/).filter(Boolean).pop():'选择项目文件夹';
+ $('projectPath').textContent=p?'\u200e'+p+'\u200e':'或将文件夹拖到窗口中';
+ $('hintTitle').textContent=p?'已选择项目':'等待选择项目';
+ if(p)$('hint').textContent='点击「开始编译」，或先预览将要上传的文件。';
+ $('arch').value=cfg.arch;$('minos').value=cfg.min_os;target();
+}
+function target(){
+ const v=$('minos').value.trim(),a=$('arch').value;
+ const canon=/^[1-9]\d?$/.test(v)?v+'.0':v;
+ cfg.arch=a;cfg.min_os=canon;
+ const [major,minor]=canon.split('.').map(Number);
+ let problem='';
+ if(!/^[1-9]\d?\.(?:0|[1-9]\d?)(?:\.(?:0|[1-9]\d?))?$/.test(canon))problem='请填写系统版本，例如 13.0 或 14.4.1。';
+ else if(a==='arm64' && major<11)problem='Apple 芯片需要 macOS 11.0 或更高版本。';
+ else if(major<10 || (major===10 && minor<12))problem='该工具链最低支持设置为 macOS 10.12。';
+ $('targetError').hidden=!problem;$('targetError').textContent=problem;
+ $('minos').classList.toggle('invalid',!!problem);
+ $('summary').textContent=problem?'请检查目标版本':('macOS '+canon+'+  ·  '+(a==='arm64'?'ARM64':'Intel x86_64')+'  ·  '+cfg.jobs+' 路并行  ·  增量同步');
+ return !problem;
+}
+$('arch').onchange=target;$('minos').oninput=target;
+$('minos').onblur=()=>{if(target())$('minos').value=cfg.min_os};
+function run(a){
+ if(active||!cfg)return;
+ if(a!=='doctor'&&!target()){$('minos').focus();return}
+ if(a!=='doctor'&&!cfg.project){toast('请先选择项目文件夹，也可以载入示例。');return}
+ clearLog();lock(a);status(labels[a]+'中','busy');append('› '+labels[a]+'\n','info');
+ if(a!=='list'){
+   if(a==='doctor')connect('正在检查','checking');
+   if(!cfg.batch)append('如需登录，请在 OpenSSH 窗口中输入密码。\n');
+ }
+ post('run',{cfg,action:a})
+}
+function fill(c){for(const k of ['host','user','port','devkit','jobs','output'])$(k).value=c[k];$('artifacts').value=c.artifacts.join('; ');$('batch').checked=c.batch}
+$('pick').onclick=()=>post('choose');
+$('sample').onclick=()=>post('sample');
+$('outputs').onclick=()=>post('results');
+$('vscode').onclick=()=>{if(!target())return $('minos').focus();cfg.project?post('vscode',{cfg}):toast('请先选择项目')};
+$('settings').onclick=()=>{fill(cfg);$('modal').showModal()};
+$('chooseOutput').onclick=()=>post('output');$('close').onclick=()=>$('modal').close();
+$('defaults').onclick=()=>fill({host:'127.0.0.1',port:2222,user:'builder',devkit:'DevKit',batch:false,output:'',artifacts:[],jobs:6});
+$('form').onsubmit=e=>{
+ e.preventDefault();
+ for(const k of ['host','user','devkit','output'])cfg[k]=$(k).value.trim();
+ for(const k of ['port','jobs'])cfg[k]=Number($(k).value);
+ cfg.artifacts=$('artifacts').value.split(/[;；]/).map(x=>x.trim()).filter(Boolean);cfg.batch=$('batch').checked;
+ render();connect('尚未检查');post('save',{cfg})
+};
+$('kind').onchange=e=>{cfg.kind=e.target.value};
+for(const id of ['Debug','Release'])$(id).onclick=()=>{cfg.profile=id;render()};
+for(const a of ['list','doctor','sync'])$(a).onclick=()=>run(a);
+$('build').onclick=()=>{if(active){post('cancel');$('build').disabled=true;$('buildtext').textContent='正在取消…';return}run('build')};
+$('copy').onclick=async()=>{if(!raw)return toast('暂无日志');try{await navigator.clipboard.writeText(raw);toast('已复制日志')}catch{
+ const a=document.createElement('textarea');a.value=raw;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?'已复制日志':'请选中日志，按 Ctrl+C 复制')
+}};
+$('clear').onclick=clearLog;
+window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!$('modal').open){e.preventDefault();run('build')}});
+window.receive=m=>{
+ switch(m.op){
+ case 'init':cfg=m.cfg;test=m.test;render();if(test)$('sample').click();break;
+ case 'project':if(cfg.project!==m.path){cfg.project=m.path;cfg.kind='auto';cfg.artifacts=[];clearLog();$('time').textContent='';status('就绪')};render();if(test){
+    $('arch').value='arm64';$('minos').value='10.15';if(target())return post('verified',{ok:false});
+    $('minos').value='13';if(!target()||cfg.min_os!=='13.0')return post('verified',{ok:false});$('list').click()
+ }break;
+ case 'output':$('output').value=m.path;break;
+ case 'saved':$('modal').close();toast('设置已保存');break;
+ case 'info':append(m.text,'info');break;
+ case 'error':if(active)lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
+ case 'log':append(m.text);if(m.text.includes('[增量]')){connect('已通过 SSH 验证','good');status('同步源码中','busy')}
+ if(m.text.includes('[sync]')&&active==='build')status('Mac 正在编译','busy');
+ if(m.text.includes('[回传]'))status('取回产物中','busy');break;
+ case 'done':
+ lock('');elapsed(m.seconds);
+ if(m.ok){
+ status(m.action==='build'?'编译成功，已取回产物':labels[m.action]+'完成','good');
+ if(m.action!=='list')connect(m.action==='doctor'?'连接检查通过':'已验证连接','good');
+ if(m.dir)$('outputs').title=m.dir;
+ }else{
+ status(m.cancelled?'已取消':labels[m.action]+'失败','bad');
+ if(m.action==='doctor'||/host key verification|permission denied|connection refused/i.test(raw))connect(m.cancelled?'未检查':'检查未通过','bad');
+ append('\n'+(m.cancelled?'任务已取消。':m.error)+'\n','err');
+ if(/host key verification/i.test(raw))append('请先点「检查连接」并核对主机指纹。\n','info');
+ if(/permission denied/i.test(raw))append('请检查 SSH 登录方式、用户名或远程登录权限。\n','info');
+ }
+ if(test)post('verified',{ok:m.ok&&raw.includes('合计 8 个文件')&&raw.includes('arm64 · 最低 macOS 13.0')&&$('kind').value==='auto'&&$('build').disabled===false&&m.action==='list'});
+ break;
+ }
+};
+post('ready')
+</script></body></html>

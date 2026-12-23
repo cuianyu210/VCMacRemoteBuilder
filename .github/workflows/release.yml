@@ -1,0 +1,96 @@
+name: Windows build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macbuild-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify tag and prepare Windows tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          rustup toolchain install stable --profile minimal --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "RUSTUP_TOOLCHAIN=stable" >> $env:GITHUB_ENV
+          if (!(Get-Command ninja -ErrorAction SilentlyContinue)) {
+            choco install ninja --yes --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = (cargo +stable metadata --locked --format-version 1 --no-deps | ConvertFrom-Json).packages[0].version
+            if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'The release tag must match Cargo.toml.' }
+          }
+          node --version
+          cmake --version
+          ninja --version
+          rustc +stable --version
+      - name: Test synchronization, target validation and all three builders
+        shell: cmd
+        run: .github\windows-test.cmd
+      - name: Compile the standalone Windows application
+        shell: pwsh
+        run: |
+          cargo build --release --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item -LiteralPath target/release/macbuild.exe -Destination dist/MacBuild.exe
+          $hash = (Get-FileHash -LiteralPath dist/MacBuild.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  MacBuild.exe" | Set-Content -Encoding ascii dist/MacBuild.exe.sha256
+          "SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: MacBuild-windows-x64
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: MacBuild-windows-x64
+          path: dist
+      - name: Verify and publish MacBuild
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          sha256sum -c MacBuild.exe.sha256
+          cat > notes.md <<'NOTES'
+          ## MacRemoteBuilder · Windows x64
+          Download **MacBuild.exe** to run the Windows client. No script bundle required.
+          Build macOS ARM64 or Intel targets over SSH, select a deployment version, and verify returned Mach-O binaries.
+          Includes CMake + Ninja, standalone Ninja, Cargo, incremental uploads and VS Code integration.
+
+          ## 中文
+          下载 **MacBuild.exe** 即可启动 Windows 客户端。支持在远端 Mac 上构建 ARM64 或 Intel 程序，分别设置最低 macOS 版本、增量同步并校验回传产物。
+          使用前请在「设置」中核对 SSH 账号和 DevKit 路径。仅面向 macOS 目标，不包含 iOS 签名与打包。
+
+          [English](https://github.com/cuianyu210/MacRemoteBuilder/blob/main/README.md) · [简体中文](https://github.com/cuianyu210/MacRemoteBuilder/blob/main/README.zh-CN.md)
+          NOTES
+          gh release create "$VERSION" MacBuild.exe MacBuild.exe.sha256 --verify-tag --title "MacRemoteBuilder $VERSION" --notes-file notes.md

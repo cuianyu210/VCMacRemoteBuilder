@@ -1,0 +1,9 @@
+ninja_required_version = 1.10
+
+rule emit_hello
+  command = node generate.cjs hello.in "$out"
+  description = Generating $out with Node.js
+  restat = 1
+
+build hello.txt: emit_hello hello.in | generate.cjs
+default hello.txt
