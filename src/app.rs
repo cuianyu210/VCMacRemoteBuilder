@@ -35,6 +35,8 @@ pub struct Config {
     project_file: String,
     export_plist: String,
     ios_min: String,
+    break_file: String,
+    break_line: u32,
     profile: String,
     arch: String,
     min_os: String,
@@ -56,6 +58,8 @@ impl Default for Config {
             project_file: String::new(),
             export_plist: "ExportOptions.plist".into(),
             ios_min: String::new(),
+            break_file: String::new(),
+            break_line: 0,
             profile: "Release".into(),
             arch: "x86_64".into(),
             min_os: "13.0".into(),
@@ -152,7 +156,7 @@ fn launch() -> Result<()> {
     let icon = Icon::from_rgba(include_bytes!("../assets/icon.rgba").to_vec(), 64, 64).ok();
     let window = WindowBuilder::new()
         .with_title("VCMacRemoteBuilder  ·  V.Chord.Yu")
-        .with_inner_size(LogicalSize::new(1080., 712.))
+        .with_inner_size(LogicalSize::new(1140., 775.))
         .with_min_inner_size(LogicalSize::new(800., 575.))
         .with_window_icon(icon.clone())
         .with_taskbar_icon(icon)
@@ -185,6 +189,7 @@ fn launch() -> Result<()> {
         .build(&window)
         .context("启动界面失败，请确认系统已安装 Microsoft Edge WebView2")?;
     let mut active: Option<Arc<AtomicBool>> = None;
+    let mut commands: Option<std::sync::mpsc::SyncSender<Value>> = None;
     let mut latest: Option<PathBuf> = None;
     let mut closing = false;
     if test {
@@ -204,7 +209,7 @@ fn launch() -> Result<()> {
             }
             Event::UserEvent(Ui::Show(v))=>send(v),
             Event::UserEvent(Ui::Finished(v))=>{
-                active=None;
+                active=None;commands=None;
                 if let Some(path)=v["dir"].as_str(){latest=Some(PathBuf::from(path));}
                 send(v);
                 if closing{*flow=ControlFlow::Exit;}
@@ -221,6 +226,14 @@ fn launch() -> Result<()> {
                             else {*flow=ControlFlow::ExitWithCode(6);}
                         }
                         "cancel"=>if let Some(f)=&active {f.store(true,Ordering::Relaxed);},
+                        "debugCommand"=>{
+                            if let Some(tx)=&commands {
+                                match engine::debug_command(&msg["cmd"]) {
+                                    Ok(c)=>if tx.try_send(c).is_err(){send(json!({"op":"log","text":"指令未发送，调试会话已结束或正在处理上一条指令。\n"}));},
+                                    Err(e)=>send(json!({"op":"debugEvent","data":{"event":"error","text":e.to_string()}}))
+                                }
+                            }
+                        }
                         "results"=>{
                             let path=latest.clone().unwrap_or_else(||setup::results(&base,&config));
                             fs::create_dir_all(&path)?;native::reveal(&path)?;
@@ -241,11 +254,18 @@ fn launch() -> Result<()> {
                             config=cfg.clone();
                             if op=="save"{send(json!({"op":"saved"}));return Ok(());}
                             if op=="vscode"{let t=setup::open_vscode(&base,&cfg)?;send(json!({"op":"info","text":t}));return Ok(());}
-                            ensure!(["doctor","build","list","sync","preview"].contains(&action.as_str()),"未知操作");
+                            ensure!(["doctor","build","list","sync","preview","debug","logs"].contains(&action.as_str()),"未知操作");
                             let p=proxy.clone();let p2=proxy.clone();let token=Arc::new(AtomicBool::new(false));active=Some(token.clone());
                             let mut cfg=cfg;
-                            if action=="preview" {
+                            let mut live=None;
+                            if matches!(action.as_str(),"preview"|"debug"|"logs") {
                                 cfg.profile="Debug".into();
+                                let(tx,rx)=std::sync::mpsc::sync_channel(24);
+                                commands=Some(tx);
+                                let pe=proxy.clone();
+                                live=Some(engine::Control{rx,event:Box::new(move|data| {
+                                    let _=pe.send_event(Ui::Show(json!({"op":"debugEvent","data":data})));
+                                })});
                             }
                             let out=setup::results(&base,&cfg);
                             thread::spawn(move||{
@@ -253,7 +273,7 @@ fn launch() -> Result<()> {
                                 let emit:Arc<dyn Fn(&str)+Send+Sync>=Arc::new(move |s|{
                                     let _=p.send_event(Ui::Show(json!({"op":"log","text":s})));
                                 });
-                                let result=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||engine::run(&cfg,&action,&out,emit,token.clone()))).unwrap_or_else(|_|Err(anyhow!("构建任务异常结束")));
+                                let result=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||engine::run_live(&cfg,&action,&out,emit,token.clone(),live))).unwrap_or_else(|_|Err(anyhow!("构建任务异常结束")));
                                 let ok=result.is_ok();let error=result.as_ref().err().map(|e|format!("{e:#}"));
                                 let dir=result.ok().flatten();
                                 let _=p2.send_event(Ui::Finished(json!({"op":"done","action":action,"ok":ok,"error":error,"dir":dir,"cancelled":token.load(Ordering::Relaxed),"seconds":start.elapsed().as_secs_f64()})));

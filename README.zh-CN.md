@@ -12,11 +12,11 @@
 
 感谢 **Nwflower 和 Reims-Go 的贡献者们**。如果它也帮你省了事，欢迎去 [Reims-Go 仓库点个 Star](https://github.com/Nwflower/Reims-Go)。
 
-在 Reims-Go 的 Intel 客户机上，我们用 Xcode 26.6 实测了 BuildCheck：ARM64 和 Intel 的 DMG 均通过校验；Intel 桌面预览可见；iPhoneOS ARM64 未签名包已回传。没有用示例申请签名或验证真机安装。
+v1.2 中，我们在 Reims-Go 的 Intel 客户机上用 Xcode 26.6 实测了 BuildCheck：ARM64 和 Intel 的 DMG 均通过校验，Intel 桌面预览可见，iPhoneOS ARM64 未签名包已回传。没有验证示例的真机签名或安装；这些打包结果不代表 v1.3 的 LLDB 流程已通过同样验证。
 
 ## 下载
 
-**[下载 VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.2.0 发布页](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.2.0)
+**[下载 VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.3.0 发布页](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.3.0)
 
 发布版是**未签名的 Windows x64 程序**。请从本仓库下载、核对校验值，再自行判断是否信任该程序。校验值可以核对下载内容，不等同于代码签名证书。
 
@@ -35,9 +35,9 @@ Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256
 | **iOS 编译检查**（`ioscheck`） | 未签名的 iPhoneOS `.app` 与 `-unsigned.zip` | 完整 Xcode、iPhoneOS SDK；用于验证编译 |
 | **CMake / Cargo / Ninja** | 可执行文件、库或指定的构建输出 | 所选构建系统及项目工具链 |
 
-**未签名 ZIP 不是 IPA，不能安装到 iPhone 或 iPad。** 签名导出失败就会报错，不会拿未签名包冒充 IPA。程序不上传 App Store Connect、不安装到设备，也不执行 macOS 公证。
+**未签名 ZIP 不是 IPA，不能安装到 iPhone 或 iPad。** 签名导出失败就会报错，不会拿未签名包冒充 IPA。程序不上传 App Store Connect、不安装到真机，也不执行 macOS 公证。
 
-macOS 模式可选择 ARM64、Intel 和最低系统版本。iOS 模式固定构建 **ARM64 真机**版本，不是模拟器或 Mac Catalyst；最低 iOS 版本留空时沿用项目设置。设置部署版本并不能让不兼容的依赖自动支持旧系统。
+macOS 模式可选择 ARM64、Intel 和最低系统版本。iOS **打包模式**固定构建 **ARM64 真机**版本，不是模拟器或 Mac Catalyst；最低 iOS 版本留空时沿用项目设置。设置部署版本并不能让不兼容的依赖自动支持旧系统。
 
 ## 准备 Mac
 
@@ -86,9 +86,27 @@ rustup target add aarch64-apple-darwin
 rustup target add x86_64-apple-darwin
 ```
 
+## 预览、源码调试和运行日志
+
+Xcode 模式提供三个独立入口，与应用打包分开：
+
+| 操作 | 用途 |
+|---|---|
+| **预览** | 单独构建 Debug 应用，在 Mac 桌面或 iOS 模拟器中启动。 |
+| **调试** | 启动 LLDB 会话；收到停止事件后，在「调试现场」显示源码位置、局部变量和调用栈。 |
+| **运行日志** | 运行 Debug 应用，在有时间上限的观察会话中回传输出，不进入交互调试。 |
+
+`ios` 和 `ioscheck` 的这三个入口都使用 **iOS 模拟器，不连接或安装到 iPhone/iPad 真机**。程序会创建或复用自己管理的模拟器；请先在 Xcode 中安装兼容的 iOS Simulator runtime。模拟器构建与打包用的真机 App、IPA 是两条独立流程。
+
+请先用 SSH 对应的账户登录 Mac 图形桌面。Mac 预览和调试需要当前主机能够运行的架构；Debug 配置也应保留可用的调试符号。若 macOS 提示授权开发者工具，请在 Mac 上处理。启动失败或调试器附加被拒绝时会明确报错，不会显示为预览成功。
+
+启动前可打开「调试现场」，填写相对于项目根目录的源码路径和行号，例如 `BuildCheck.mm`、`80`。停止后查看返回的源码、当前位置、变量和调用栈，使用「继续」「单步跳过」「单步进入」「跳出」「暂停」或「设断点」。源码缺失、变量被优化等情况会影响 LLDB 返回的内容；界面不接受任意 LLDB 命令或表达式。
+
+「停止」先请求正常结束调试；五秒后仍无响应，会出现「强制取消」，用于关闭当前 SSH 任务。调试不会发布新的分发归档，也不替换上次成功的应用包。要制作 DMG 或签名 IPA，请结束运行会话后使用「构建并打包」。
+
 ## 同步、产物与 VS Code
 
-只构建**可信项目**：Xcode Build Phase 和其他构建脚本都在 Mac 账户下执行。独立构建目录不是安全沙箱。首次上传前请上传清单；内置排除规则不能识别所有敏感内容。
+只构建**可信项目**：Xcode Build Phase 和其他构建脚本都在 Mac 账户下执行。独立构建目录不是安全沙箱。首次上传前请查看上传清单；内置排除规则不能识别所有敏感内容。
 
 同步时上传发生变化的完整文件，保留未变文件的时间信息，并从专用镜像移除已删除的源码。它不是后台监听，也不是块级差分。额外排除项可写入 UTF-8 的 `.macbuildignore`；不读取 `.gitignore`，不支持 `!` 反选。源码符号链接和重解析点会被拒绝；Shell 脚本请使用 LF 换行。
 
@@ -111,11 +129,6 @@ cargo test --release --locked -- --nocapture
 ```
 
 本地测试覆盖协议和产物检查，不能代替对实际 Mac SDK、签名身份及分发配置的验证。正式分发应用前，请在自己的 Mac 上完成相应测试。
-
-## 在 Mac 上预览
-
-选择 macOS 应用，设置与远程 Mac 一致的架构，点「在 Mac 上预览」。程序将单独用 Debug 配置构建，向同一账户已登录的 Mac 桌面发送启动请求，并将前 12 秒的标准输出和错误传回 Windows。打开 Mac 桌面就能操作界面；取消日志不会强制退出应用。仅预览可信代码；不覆盖 /Applications，不提供 LLDB 断点、远程屏幕或 iPhone 安装。
-
 
 ## 许可证
 

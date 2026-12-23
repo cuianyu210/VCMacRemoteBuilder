@@ -761,6 +761,35 @@ fn validate_config(cfg: &crate::Config) -> Result<()> {
     Ok(())
 }
 
+pub struct Control {
+    pub rx: std::sync::mpsc::Receiver<Value>,
+    pub event: Box<dyn Fn(Value) + Send>,
+}
+pub fn debug_command(c: &Value) -> Result<Value> {
+    let op = c["op"].as_str().context("缺少调试指令")?;
+    match op {
+        "step" | "next" | "out" | "continue" | "stop" | "pause" => Ok(json!({"op":op})),
+        "break" => {
+            let file = c["file"]
+                .as_str()
+                .context("缺少断点路径")?
+                .replace('\\', "/");
+            let line = c["line"].as_u64().context("断点行号必须为整数")?;
+            ensure!(
+                (1..=1_000_000).contains(&line)
+                    && file.len() <= 4096
+                    && !file.contains(':')
+                    && !file.chars().any(char::is_control)
+                    && file
+                        .split('/')
+                        .all(|s| !s.is_empty() && s != "." && s != ".."),
+                "请使用相对于项目的文件路径和正整数行号"
+            );
+            Ok(json!({"op":"break","file":file,"line":line}))
+        }
+        _ => bail!("未知调试指令"),
+    }
+}
 /// The transport owns host verification and authentication. This module never handles credentials.
 pub fn run(
     cfg: &crate::Config,
@@ -769,13 +798,23 @@ pub fn run(
     emit: Emit,
     cancel: Arc<AtomicBool>,
 ) -> Result<Option<PathBuf>> {
+    run_live(cfg, action, out_dir, emit, cancel, None)
+}
+pub fn run_live(
+    cfg: &crate::Config,
+    action: &str,
+    out_dir: &Path,
+    emit: Emit,
+    cancel: Arc<AtomicBool>,
+    control: Option<Control>,
+) -> Result<Option<PathBuf>> {
     validate_config(cfg)?;
     if action != "doctor" {
         validate_target(cfg)?;
     }
     cancelled(&cancel)?;
     ensure!(
-        ["doctor", "list", "sync", "build", "preview"].contains(&action),
+        ["doctor", "list", "sync", "build", "preview", "debug", "logs"].contains(&action),
         "未知操作：{action}"
     );
     fs::create_dir_all(out_dir)?;
@@ -805,11 +844,17 @@ pub fn run(
         emit("[完成] SSH 与 DevKit 检查通过\n");
         return Ok(None);
     }
-    if action == "preview" {
+    let interactive = matches!(action, "preview" | "debug" | "logs");
+    if interactive {
         ensure!(
-            cfg.kind == "macapp" && cfg.profile == "Debug",
-            "预览需要 macOS 应用的 Debug 构建"
+            matches!(cfg.kind.as_str(), "macapp" | "ios" | "ioscheck")
+                && cfg.profile == "Debug"
+                && control.is_some(),
+            "预览和单步调试需要 Apple 项目的 Debug 构建与交互通道"
         );
+        if action == "debug" && (cfg.break_line > 0 || !cfg.break_file.is_empty()) {
+            debug_command(&json!({"op":"break","file":cfg.break_file,"line":cfg.break_line}))?;
+        }
     }
     let project = resolve_project(cfg, out_dir)?;
     let kind = kind_for(cfg, &project, action == "build")?;
@@ -823,7 +868,15 @@ pub fn run(
         min_os.as_str()
     };
     let target = format!("{arch}-{platform}{version}");
-    emit(&format!("[目标] {arch} · 最低 {platform} {version}\n"));
+    if interactive {
+        emit(if mobile {
+            "[目标] Mac 上的专用 iOS 模拟器 · Debug\n"
+        } else {
+            "[目标] Mac 桌面 · 主机原生架构 · Debug\n"
+        });
+    } else {
+        emit(&format!("[目标] {arch} · 最低 {platform} {version}\n"));
+    }
     let id = project_id(&project);
     emit(&format!(
         "[项目] {}\n[模式] {kind} / {}\n",
@@ -844,14 +897,23 @@ pub fn run(
     let request = json!({ "id": id, "kind": kind, "profile": cfg.profile, "jobs": cfg.jobs,
         "targetArch":arch,"minOS":cfg.min_os,"iosMin":cfg.ios_min,
         "scheme":cfg.scheme,"projectFile":cfg.project_file,"exportPlist":cfg.export_plist,
+        "breakFile":if action=="debug"{cfg.break_file.replace('\\',"/")}else{String::new()},
+        "breakLine":if action=="debug"{cfg.break_line}else{0},
         "action": action, "artifacts": cfg.artifacts, "files": files });
     let data = serde_json::to_vec(&request)?;
     ensure!(
         data.len() <= MAX_MANIFEST,
         "文件清单超过 64 MiB，请缩小项目范围"
     );
+    let python = format!(
+        "const vcPython={};\n",
+        serde_json::to_string(include_str!("../assets/vcdebug.py"))?
+    );
     let worker = [
         b"'use strict';\n".as_slice(),
+        python.as_bytes(),
+        include_bytes!("../assets/debug.cjs"),
+        b"\n",
         include_bytes!("../assets/target.cjs"),
         b"\n",
         include_bytes!("../assets/apple.cjs"),
@@ -865,7 +927,7 @@ pub fn run(
     let dest = out_dir.join(&id).join(format!(
         "{kind}-{}-{target}{}",
         cfg.profile,
-        if action == "preview" { "-preview" } else { "" }
+        if interactive { "-session" } else { "" }
     ));
     fs::create_dir_all(&dest)?;
     let name = stamp();
@@ -917,6 +979,36 @@ pub fn run(
             upload(&files[i], &mut stdin, &cancel)?;
         }
         stdin.flush()?;
+        if let Some(Control { rx, event }) = control {
+            let flag = cancel.clone();
+            // Continue receiving while the Mac is stopped at a breakpoint.
+            thread::spawn(move || {
+                while !flag.load(Ordering::Relaxed) {
+                    match rx.recv_timeout(Duration::from_millis(120)) {
+                        Ok(c) => {
+                            if writeln!(stdin, "{c}").and_then(|_| stdin.flush()).is_err() {
+                                break;
+                            }
+                            if c["op"] == "stop" {
+                                break;
+                            }
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                        Err(_) => break,
+                    }
+                }
+            });
+            loop {
+                let m = next_msg(&mut stdout, &emit, &cancel)?;
+                match m["type"].as_str() {
+                    Some("debug") if m["data"].is_object() => event(m["data"].clone()),
+                    Some("sessionEnd") if m["action"] == action && m["kind"] == kind => break,
+                    _ => bail!("收到非预期的调试响应"),
+                }
+            }
+            verify_end(&mut stdout, &process, &cancel)?;
+            return Ok(None);
+        }
         drop(stdin);
         let mut meta = next_msg(&mut stdout, &emit, &cancel)?;
         if action == "sync" {
@@ -1023,6 +1115,18 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn debugger_commands_are_structured() {
+        assert_eq!(
+            debug_command(&json!({"op":"next","extra":"ignored"})).unwrap(),
+            json!({"op":"next"})
+        );
+        assert!(debug_command(&json!({"op":"break","file":"src/main.m","line":24})).is_ok());
+        for path in ["../x", "/etc/x", "c:/x", "a//b", ""] {
+            assert!(debug_command(&json!({"op":"break","file":path,"line":1})).is_err());
+        }
+        assert!(debug_command(&json!({"op":"unknown"})).is_err());
+    }
     #[test]
     fn real_apple_archives() -> Result<()> {
         let Some(folder) = std::env::var_os("MACBUILD_RETURNED") else {

@@ -74,6 +74,8 @@ jobs:
           xcodebuild -version
           node --version
           node .github/apple-test.cjs
+      - name: Verify interactive LLDB source stepping on the native host
+        run: node .github/lldb-test.cjs
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -100,12 +102,12 @@ jobs:
           ## VCMacRemoteBuilder · V.Chord.Yu
           Use **VCMacRemoteBuilder.exe** on Windows to build projects on your Mac over SSH.
           Includes macOS APP + DMG, signed iOS IPA export, an unsigned device build check,
-          Mac desktop preview with startup logs, and CMake, Ninja, Cargo and VS Code integration.
+          macOS and iOS Simulator preview, startup logs and LLDB source stepping. Also supports CMake, Ninja, Cargo and VS Code.
           Signing requires the appropriate project configuration and an Apple signing identity on your Mac.
 
           ## 中文
           下载 **VCMacRemoteBuilder.exe**，在 Windows 开发，由远端 Mac 构建并打包。
-          支持 APP + DMG、签名 IPA 导出、iOS 未签名编译检查和 Mac 桌面预览。
+          支持 APP + DMG、签名 IPA 导出、iOS 未签名编译检查、Mac 与 iOS 模拟器预览、运行日志和 LLDB 源码单步调试。
           在 Mac 上配置签名身份、描述文件和项目的导出选项后才能生成签名 IPA。未签名 ZIP 不可直接安装。
           VC 取自作者的网名 V.Chord.Yu。
 

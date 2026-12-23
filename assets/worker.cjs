@@ -109,8 +109,9 @@ async function main() {
   process.umask(0o077);
   const o=readRequest();
   if (!/^p-[a-f0-9]{20}$/.test(o.id) || !['cmake','ninja','cargo','macapp','ios','ioscheck'].includes(o.kind) ||
-      !['Debug','Release'].includes(o.profile) || !['build','sync','retire','preview'].includes(o.action)) fail('Bad request');
-  if(o.action==='preview' && (o.kind!=='macapp'||o.profile!=='Debug')) fail('Invalid preview mode');
+      !['Debug','Release'].includes(o.profile) || !['build','sync','retire','preview','debug','logs'].includes(o.action)) fail('Bad request');
+  const interactive=['preview','debug','logs'].includes(o.action);
+  if(interactive && (!['macapp','ios','ioscheck'].includes(o.kind)||o.profile!=='Debug')) fail('Invalid debug mode');
   const library=directory(join(os.homedir(),'Library'));
   const cache=directory(join(library,'Caches'));
   const base=directory(join(cache,'WinMacBuild-v1'));
@@ -140,9 +141,14 @@ async function main() {
     if(mobile && o.iosMin) abVersion(o.iosMin,'最低 iOS 版本');
     const spec=mobile?{tag:'arm64-iOS'+(o.iosMin||'project'),arch:'arm64',minOS:o.iosMin||''}:targetSpec(o.targetArch,o.minOS);
     const identity=apple?'-'+crypto.createHash('sha256').update(JSON.stringify([o.projectFile,o.scheme])).digest('hex').slice(0,12):'';
-    const build=fs.realpathSync(directory(join(root,o.kind+'-'+o.profile+'-'+spec.tag+identity)));
+    const key=interactive?(mobile?'simulator':'desktop')+'-Debug-'+process.arch+identity:o.kind+'-'+o.profile+'-'+spec.tag+identity;
+    const build=fs.realpathSync(directory(join(root,key)));
     const targetFlags=!apple&&process.platform==='darwin'?prepareMacTarget({spec,kind:o.kind,root,log}):undefined;
     const outputs=apple?await runApple({...o,source,build,log}):await runBuild({...o,source,build,log,targetFlags});
+    if(interactive){
+      msg({type:'sessionEnd',action:o.action,kind:o.kind});
+      return;
+    }
     const names=outputs.map(f=>{
       const rel=path.relative(build,f);
       if (!rel || rel==='..' || rel.startsWith('..'+path.sep) || path.isAbsolute(rel)) fail('Artifact is outside target directory: '+f);

@@ -94,15 +94,19 @@ function abValidateZip(file) {
   } finally { abFs.closeSync(fd); }
 }
 
-async function runApple({ kind, profile, jobs, source, build, log, targetArch = 'arm64', minOS = '13.0', scheme = '', projectFile = '', exportPlist = '', iosMin = '', action='build' }) {
-  const preview = action === 'preview';
-  if (preview && (kind !== 'macapp' || profile !== 'Debug')) throw Error('预览仅支持 macOS 应用 Debug 配置。');
-  if (preview && targetArch !== (process.arch === 'arm64' ? 'arm64' : 'x86_64'))
-    throw Error('请先选择与远程 Mac 匹配的架构再预览。当前主机：' + process.arch);
+async function runApple({ kind, profile, jobs, source, build, log, targetArch = 'arm64', minOS = '13.0', scheme = '', projectFile = '', exportPlist = '', iosMin = '', action='build', breakFile='', breakLine=0 }) {
+  const session = ['preview', 'debug', 'logs'].includes(action);
+  const simulator = session && kind !== 'macapp';
+  if (session && profile !== 'Debug') throw Error('预览、日志与单步调试必须使用 Debug 配置。');
+  if (!session && action !== 'build') throw Error('未知 Apple 构建操作。');
   if (!['macapp', 'ios', 'ioscheck'].includes(kind)) throw Error('未知 Apple 构建方式。');
   if (!['Debug', 'Release'].includes(profile) || !Number.isInteger(jobs) || jobs < 1 || jobs > 128) throw Error('请检查构建配置和并行任务数。');
   if (typeof log !== 'function' || ![source, build].every(p => typeof p === 'string' && abPath.isAbsolute(p))) throw Error('源码和构建目录必须为绝对路径。');
   if (process.platform !== 'darwin') throw Error('Xcode 项目构建必须在 macOS 上运行。');
+  if (session && kind === 'macapp') {
+    targetArch = process.arch === 'arm64' ? 'arm64' : 'x86_64';
+    log('[调试] 使用远程 Mac 的本机架构：' + targetArch + '\n');
+  }
   source = abFs.realpathSync(source); build = abFs.realpathSync(build);
   if (![source, build].every(p => abFs.statSync(p).isDirectory()) || source === build || abBelow(source, build) || abBelow(build, source)) throw Error('源码与构建目录必须相互独立。');
   if (kind === 'macapp') {
@@ -172,7 +176,7 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
   }
   if (!scheme || !schemes.includes(scheme)) throw Error('请指定可用的共享 scheme：' + schemes.join('、'));
   let exportOptions;
-  if (kind === 'ios') {
+  if (kind === 'ios' && !session) {
     exportOptions = relative(exportPlist || 'ExportOptions.plist', 'ExportOptions.plist');
     if (!abFs.statSync(exportOptions).isFile()) throw Error('签名 IPA 导出需要 ExportOptions.plist 文件。');
     const options = json(await run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', exportOptions], true));
@@ -180,18 +184,23 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
     log('[签名] 沿用项目与 Mac 上已有证书、描述文件；不会添加账号或启用自动签名更新。\n');
   }
   const staging = abFs.mkdtempSync(abPath.join(build, 'apple-'));
-  const derived = abPath.join(build, 'DerivedData');
+  const sim = simulator ? await vcPrepareSimulator({ build, env, log, run, iosMin }) : null;
+  const derived = abPath.join(build, simulator ? 'DerivedData-Simulator-Debug' : 'DerivedData');
   if (abFs.existsSync(derived)) { if (abFs.lstatSync(derived).isSymbolicLink() || !abFs.statSync(derived).isDirectory()) throw Error('DerivedData 不是独立目录。'); }
   else abFs.mkdirSync(derived, { mode: 0o700 });
   log('[构建目录] ' + staging + '\n');
   const common = ['xcodebuild', ...selector, '-scheme', scheme, '-configuration', profile, '-derivedDataPath', derived, '-jobs', String(jobs)];
-  const platform = kind === 'macapp' ? 'MacOSX' : 'iPhoneOS';
+  const platform = simulator ? 'iPhoneSimulator' : kind === 'macapp' ? 'MacOSX' : 'iPhoneOS';
   if (kind === 'macapp') common.push('-sdk', 'macosx', '-destination', 'generic/platform=macOS', 'ARCHS=' + targetArch, 'ONLY_ACTIVE_ARCH=NO', 'MACOSX_DEPLOYMENT_TARGET=' + minOS);
-  else {
+  else if (simulator) {
+    common.push('-sdk', 'iphonesimulator', '-destination', 'platform=iOS Simulator,id=' + sim.udid, 'ARCHS=' + sim.arch, 'ONLY_ACTIVE_ARCH=NO', 'CODE_SIGN_IDENTITY=-', 'CODE_SIGNING_ALLOWED=YES');
+    if (iosMin) common.push('IPHONEOS_DEPLOYMENT_TARGET=' + iosMin);
+  } else {
     common.push('-sdk', 'iphoneos', '-destination', 'generic/platform=iOS', 'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=NO');
     if (iosMin) common.push('IPHONEOS_DEPLOYMENT_TARGET=' + iosMin);
     if (kind === 'ioscheck') common.push('CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGN_IDENTITY=');
   }
+  if (session && kind === 'macapp') common.push('CODE_SIGN_IDENTITY=-', 'CODE_SIGNING_ALLOWED=YES');
   const plist = async file => json(await run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', file], true));
   const contained = (p, root = build) => {
     if (!abBelow(root, p) || !abBelow(root, abFs.realpathSync(p))) throw Error('产物路径越出专用构建目录：' + p);
@@ -206,11 +215,12 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
     if (Array.isArray(info.CFBundleSupportedPlatforms) && !info.CFBundleSupportedPlatforms.includes(platform)) throw Error('App 平台不是 ' + platform + '。');
     const exe = contained(abPath.join(app, mac ? 'Contents/MacOS' : '', executable), app);
     const arches = (await run('/usr/bin/xcrun', ['lipo', '-archs', exe], true)).stdout.trim().split(/\s+/);
-    if (!arches.includes(mac ? targetArch : 'arm64')) throw Error('App 可执行文件缺少请求的设备架构。');
+    if (!arches.includes(simulator ? sim.arch : mac ? targetArch : 'arm64')) throw Error('App 可执行文件缺少请求的设备架构。');
     const commands = (await run('/usr/bin/xcrun', ['vtool', '-show-build', exe], true)).stdout;
     const platforms = [...commands.matchAll(/\bplatform\s+(\S+)/g)].map(m => m[1]);
-    const expected = mac ? 'MACOS' : 'IOS';
-    if (platforms.length ? platforms.some(p => p !== expected) : !commands.includes(mac ? 'LC_VERSION_MIN_MACOSX' : 'LC_VERSION_MIN_IPHONEOS')) throw Error('Mach-O 不是请求的平台；不能用模拟器或 Catalyst 产物代替。');
+    const expected = simulator ? 'IOSSIMULATOR' : mac ? 'MACOS' : 'IOS';
+    const wrongPlatform = simulator ? (!platforms.length || platforms.some(p => p !== 'IOSSIMULATOR' && p !== 'IOS_SIMULATOR')) : (platforms.length ? platforms.some(p => p !== expected) : !commands.includes(mac ? 'LC_VERSION_MIN_MACOSX' : 'LC_VERSION_MIN_IPHONEOS'));
+    if (wrongPlatform) throw Error('Mach-O 不是请求的平台；真机、模拟器、macOS 和 Catalyst 不能互相替代。');
     const requested = mac ? minOS : iosMin;
     if (requested) {
       const versions = [...commands.matchAll(platforms.length ? /^\s*minos\s+(\d+\.\d+(?:\.\d+)?)/gm : /^\s*version\s+(\d+\.\d+(?:\.\d+)?)/gm)].map(m => m[1]);
@@ -236,12 +246,12 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
     return contained(abPath.join(applications, apps[0]), products);
   };
   const portableName = name => (name.replace(/\.app$/, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 96) || 'Application') + '.app';
-  if (kind === 'ioscheck' || preview) {
+  if (kind === 'ioscheck' || session) {
     await run('/usr/bin/xcrun', [...common, 'build']);
     const settings = json(await run('/usr/bin/xcrun', [...common, '-showBuildSettings', '-json'], true));
     let candidates = settings.filter(t => t.buildSettings && t.buildSettings.PRODUCT_TYPE === 'com.apple.product-type.application' && /\.app$/.test(t.buildSettings.FULL_PRODUCT_NAME || ''));
     if (candidates.length > 1) candidates = candidates.filter(t => t.target === scheme);
-    if (candidates.length !== 1) throw Error('无法唯一识别 iOS App target，请选择只构建一个主应用的 scheme。');
+    if (candidates.length !== 1) throw Error('无法唯一识别 App target，请选择只构建一个主应用的 scheme。');
     const settingsApp = candidates[0].buildSettings;
     // Xcode reports /var/... while fs.realpathSync() resolves it to /private/var/...
     const builtPath=abFs.realpathSync(abPath.resolve(settingsApp.TARGET_BUILD_DIR, settingsApp.FULL_PRODUCT_NAME));
@@ -249,26 +259,10 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
     const output = abPath.join(staging, portableName(abPath.basename(original)));
     await run('/usr/bin/ditto', [original, output]);
     await appInfo(output);
-    if (preview) {
-      if (abFs.statSync('/dev/console').uid !== process.getuid()) throw Error('请在 Mac 图形桌面登录与 SSH 相同的用户，然后重试。');
-      const stdout = abPath.join(staging,'preview.stdout'), stderr = abPath.join(staging,'preview.stderr');
-      for(const file of [stdout,stderr]) abFs.writeFileSync(file,'',{flag:'wx',mode:0o600});
-      await run('/usr/bin/open', ['-n','--stdout',stdout,'--stderr',stderr,output]);
-      log('[预览] 已向 Mac 桌面发送启动请求。将显示前 12 秒标准输出与错误；关闭预览请在 Mac 上退出应用。\n');
-      const offsets=[0,0];
-      for(let i=0;i<24;++i) {
-        await new Promise(resolve=>setTimeout(resolve,500));
-        for(const [idx,file] of [stdout,stderr].entries()){
-          const len=abFs.statSync(file).size;
-          if(len<=offsets[idx])continue;
-          const data=Buffer.alloc(Math.min(65536,len-offsets[idx]));
-          const fd=abFs.openSync(file,'r');
-          try{const size=abFs.readSync(fd,data,0,data.length,offsets[idx]);log('[App] '+data.subarray(0,size).toString('utf8'));offsets[idx]+=size;}
-          finally{abFs.closeSync(fd);}
-        }
-      }
-      log('[预览] 启动日志目录：'+staging+'\n');
-      return [output];
+    if (session) {
+      const info = await plist(abPath.join(output, kind === 'macapp' ? 'Contents/Info.plist' : 'Info.plist'));
+      const exe = contained(abPath.join(output, kind === 'macapp' ? 'Contents/MacOS' : '', info.CFBundleExecutable), output);
+      return await vcRunSession({ app: output, exe, info, sim, staging, source, env, log, action, breakFile, breakLine, run });
     }
     const zip = output.slice(0, -4) + '-unsigned.zip';
     await run('/usr/bin/ditto', ['-c', '-k', '--keepParent', output, zip]);

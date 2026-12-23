@@ -113,8 +113,25 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 @media(max-height:675px){.left{gap:8px;padding-top:12px;padding-bottom:12px}#pick{height:74px;gap:1px}#pick svg{height:21px}#minos,#arch,#kind{height:34px;padding-top:5px;padding-bottom:5px}label{margin-bottom:4px}.seg button{height:27px}#runbox{padding-top:0}#vscode{height:26px}}
 @media(max-height:600px){.left{gap:7px}#pick{height:60px}#pick svg{display:none}#build{height:36px}#minos,#arch,#kind{height:31px}#vscode{height:24px}}
 @media(max-width:900px){.identity .brand{font-size:17px}.credit{font-size:10px}.server{max-width:185px}#hostline{max-width:155px}}
-.shortcuts{display:flex;gap:4px;margin-top:6px}.shortcuts #preview,.shortcuts #vscode{height:33px;border:0;font-size:12px;flex:1;gap:4px;margin:0;padding:0 3px;min-width:0}.shortcuts #preview{background:#eef4ff;color:#1958cf}.shortcuts #preview:hover{background:#dbe8ff}
+.runtime-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:9px}.runtime-actions button{height:34px;font-size:12px;padding:0 6px;gap:5px;background:#eef4ff;border-color:#dbe7ff;color:#1958cf}.runtime-actions button:hover{background:#dbe8ff}
+#runtimeHint{font-size:11px;line-height:1.55;color:var(--sub);margin-top:6px}
+.bar .panel-tab{height:36px;color:#96accf;font-size:13px;font-weight:550;border-radius:7px;padding:0 9px}.bar .panel-tab[aria-selected=true]{background:#263957;color:#ecf4ff}
+#debugView{flex:1;min-height:0;display:flex;flex-direction:column;padding:11px 13px;gap:9px;color:#c5d4ec}
+.debug-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.debug-toolbar button{height:29px;padding:0 8px;border:1px solid #344967;background:#203149;color:#ccdcf5;border-radius:6px;font-size:12px}.debug-toolbar button:hover{background:#2e4565;color:white}.debug-toolbar button:disabled{opacity:.35}.debug-toolbar .danger{border-color:#77404b;color:#ffbdc1;background:#3c2533}
+#debugState{font-size:11px;color:#8dc7ee;white-space:nowrap;margin-left:auto}
+.breakpoint{display:flex;gap:5px;align-items:center}.breakpoint input{height:30px;background:#15243a;border-color:#354862;color:#e0eaff;font:12px var(--mono);padding:5px 7px}.breakpoint input::placeholder{color:#8197b8}.breakpoint #breakLine{width:70px;flex:none}.breakpoint button{height:30px;font-size:12px;background:#213955;color:#c4ddff;border-color:#385676;padding:0 8px}
+.location{font:12px/1.45 var(--mono);overflow-wrap:anywhere;color:#9ec9ff;user-select:text}.location small{display:block;color:#8da2c1;font:11px/1.45 var(--sans);margin-top:3px}
+.inspect{border:1px solid #2b3f5a;border-radius:8px;overflow:hidden;min-height:0;display:flex;flex-direction:column;background:#101a2b}.inspect-title{padding:7px 10px;font-size:11px;letter-spacing:.3px;color:#9fb5d4;background:#1b2b42;border-bottom:1px solid #2b3f5a;flex-shrink:0}.inspect pre{font:12px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;padding:9px 11px;margin:0;min-height:0;flex:1;user-select:text;scrollbar-color:#3c506e transparent;scrollbar-width:thin}
+.source-inspect{flex:1.1;min-height:90px}.debug-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:9px;flex:1;min-height:75px}
+@media(max-width:900px){.bar .panel-tab{font-size:12px;padding:0 6px}.debug-toolbar button{font-size:11px;padding:0 6px}.breakpoint #breakLine{width:59px}}
 @media(min-height:676px) and (max-height:770px){.left{gap:9px;padding-top:13px;padding-bottom:13px}#pick{height:72px;gap:3px}#pick svg{width:21px;height:21px}.smallhint{margin-top:2px}label{margin-bottom:4px}.left input,.left select{height:34px;padding-top:4px;padding-bottom:4px}.seg button{height:27px}}
+#sourceCode{padding:7px 0;white-space:pre;overflow:auto}
+#sourceCode .code-row{display:block;min-width:100%;width:max-content;padding:0 12px 0 5px;line-height:21px}
+.code-row.active-line{background:#224871;color:#fff;box-shadow:inset 3px 0 #7ec1ff}
+.code-num{display:inline-block;width:50px;text-align:right;padding-right:12px;color:#8da4c9;user-select:none;cursor:pointer}
+.code-num:hover,.active-line .code-num{color:#96e9cd}
+#dbgNext,#dbgStep,#dbgOut{font-weight:550}
+@media(min-height:771px) and (max-height:840px){.left{gap:11px;padding-top:15px;padding-bottom:15px}#pick{height:79px;gap:2px}label{margin-bottom:5px}}
 </style>
 </head><body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -157,13 +174,15 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <div><label>构建配置</label><div class="seg"><button data-lock id="Debug" class="sel">Debug</button><button data-lock id="Release">Release</button></div></div>
 <div class="row duo"><button id="list" data-lock><svg><use href="#eye"/></svg>上传清单</button><button id="sync" data-lock><svg><use href="#icon-sync"/></svg>仅同步</button></div>
 <div id="runbox"><button class="primary" id="build"><svg viewBox="0 0 24 24" id="play"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg><span id="buildtext">开始编译</span></button>
-<div class="row shortcuts"><button id="preview" title="按 Debug 配置构建，在 Mac 桌面打开应用并回传 12 秒启动日志" data-lock><svg><use href="#monitor"/></svg>在 Mac 上预览</button><button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div></div>
+<div class="runtime-actions" id="runtimeActions"><button id="preview" title="在 Mac 桌面或 iOS 模拟器中运行应用" data-lock><svg><use href="#monitor"/></svg>预览</button><button id="debug" title="启动 LLDB，查看源码、变量与调用栈" data-lock><svg><use href="#terminal"/></svg>调试</button><button id="runtimeLogs" title="单独运行应用并持续查看运行日志" data-lock><svg><use href="#eye"/></svg>运行日志</button></div>
+<p id="runtimeHint">Mac 桌面运行；调试使用 Debug 配置。</p>
+<button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div>
 </section>
-<section class="console panel" id="console"><div class="row bar"><svg><use href="#terminal"/></svg><h3>构建日志</h3><div class="gap"></div>
+<section class="console panel" id="console"><div class="row bar"><svg><use href="#terminal"/></svg><button class="text panel-tab" id="logTab" role="tab" aria-selected="true">输出日志</button><button class="text panel-tab" id="debugTab" role="tab" aria-selected="false">调试现场</button><div class="gap"></div>
 <button class="text" title="复制日志" id="copy"><svg><use href="#icon-copy"/></svg>复制</button>
 <button class="text" title="清空日志" id="clear"><svg><use href="#trash"/></svg>清空</button></div>
 <div id="strip"></div>
-<div class="screen">
+<div class="screen" id="outputView">
 <div id="blank">
 <svg viewBox="0 0 216 106">
 <defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="5" cy="6" r="1" fill="#3d5475" stroke="none"/></pattern></defs>
@@ -175,6 +194,14 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <strong id="hintTitle">把应用交给 Mac 构建</strong><p id="hint">选择 Xcode 项目所在文件夹，或载入示例。<br>从源码同步到应用打包，日志都在这里。</p>
 </div>
 <pre id="log" hidden></pre>
+</div>
+<div id="debugView" hidden>
+<div class="debug-toolbar"><button id="dbgContinue" title="继续运行到下一断点">继续</button><button id="dbgNext" title="执行下一行，不进入函数">单步跳过</button><button id="dbgStep" title="进入当前函数">单步进入</button><button id="dbgOut" title="运行到当前函数返回">跳出</button><button id="dbgPause" title="请求暂停运行中的进程">暂停</button><button id="dbgStop" class="danger" title="正常结束调试会话">停止</button><button id="dbgForceStop" class="danger" title="结束等待并关闭本次 SSH 通道" hidden>强制取消</button><span id="debugState" role="status">尚未开始</span></div>
+<div class="breakpoint"><input id="breakFile" spellcheck="false" placeholder="可选断点：相对源码路径" aria-label="断点源码文件（相对项目路径）"><input id="breakLine" type="number" min="1" max="1000000" step="1" placeholder="行号" aria-label="断点行号"><button id="dbgBreak" title="在指定源码行添加断点">设断点</button></div>
+<div class="location" id="location">等待调试器返回停止位置</div>
+<div class="inspect source-inspect"><div class="inspect-title">源码 · 当前停止位置</div><pre id="sourceCode">可先填写相对项目根目录的源码路径与行号，再点击左侧「调试」。
+源码只在调试器返回停止事件后显示。</pre></div>
+<div class="debug-details"><div class="inspect"><div class="inspect-title">局部变量</div><pre id="locals">等待停止事件</pre></div><div class="inspect"><div class="inspect-title">调用栈</div><pre id="stack">等待停止事件</pre></div></div>
 </div>
 <div class="row line"><i class="led"></i><span id="state" role="status">就绪</span><span id="time"></span><div class="gap"></div><button class="text" id="outputs"><svg><use href="#folder"/></svg>打开产物目录</button></div>
 </section></main>
@@ -196,8 +223,8 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <script>
 'use strict';
 const $=id=>document.getElementById(id),post=(op,data={})=>window.ipc.postMessage(JSON.stringify({op,...data}));
-let cfg,active='',start=0,timer,test=false,toastId,raw='',pendingSample=false;
-const labels={doctor:'检查连接',list:'预览文件',sync:'同步源码',build:'构建与打包',preview:'Mac 上预览'};
+let cfg,active='',start=0,timer,test=false,toastId,raw='',pendingSample=false,debugPhase='idle',pane='output',gracefulTimer,forceCancelReady=false,debugStopPending=false;
+const labels={doctor:'检查连接',list:'上传清单',sync:'同步源码',build:'构建与打包',preview:'预览应用',debug:'源码调试',logs:'运行日志'};
 const modes={
  macapp:{title:'macOS 应用 · APP + DMG',detail:'通过 Xcode 构建 macOS 应用，打包为 .app 和 DMG 后自动取回。',xcode:true},
  ios:{title:'iOS 应用 · 签名 IPA',detail:'通过 Xcode 归档并导出签名 IPA。需要有效的签名配置和 ExportOptions.plist。',xcode:true,ios:true},
@@ -207,17 +234,88 @@ const modes={
  cargo:{title:'Cargo · Rust',detail:'构建 Cargo workspace，自动取回工作区的可执行文件和库。'},
  ninja:{title:'独立 Ninja',detail:'运行项目中的 build.ninja。自定义规则需使用目标架构和部署版本设置。'}
 };
-function normalize(c){return {...c,kind:modes[c.kind]?c.kind:'macapp',scheme:c.scheme??'',project_file:c.project_file??'',export_plist:c.export_plist??'ExportOptions.plist',ios_min:c.ios_min??'',artifacts:c.artifacts??[],arch:c.arch??'x86_64',min_os:c.min_os??'13.0'}}
+function normalize(c){return {...c,kind:modes[c.kind]?c.kind:'macapp',scheme:c.scheme??'',project_file:c.project_file??'',export_plist:c.export_plist??'ExportOptions.plist',ios_min:c.ios_min??'',artifacts:c.artifacts??[],arch:c.arch??'x86_64',min_os:c.min_os??'13.0',break_file:c.break_file??'',break_line:Number.isInteger(c.break_line)&&c.break_line>0?c.break_line:0}}
 function mode(){return modes[cfg.kind]||modes.macapp}
 function idleButton(){return mode().xcode?'构建并打包':'开始编译'}
 function toast(s){clearTimeout(toastId);$('toast').textContent=s;$('toast').hidden=false;toastId=setTimeout(()=>$('toast').hidden=true,3300)}
 function status(s,mode=''){$('state').textContent=s;$('console').className='console panel '+mode}
 function connect(s,mode=''){$('connection').textContent=s;$('connection').className=mode}
 function elapsed(n){$('time').textContent=n.toFixed(1)+' s'}
+function showPane(name){
+ pane=name;$('outputView').hidden=name!=='output';$('debugView').hidden=name!=='debug';
+ $('logTab').setAttribute('aria-selected',name==='output');$('debugTab').setAttribute('aria-selected',name==='debug');
+}
+function updateDebugger(){
+ const session=active==='debug',stopped=session&&debugPhase==='stopped';
+ for(const id of ['dbgContinue','dbgNext','dbgStep','dbgOut'])$(id).disabled=!stopped;
+ $('dbgPause').disabled=!session||!['starting','running'].includes(debugPhase);
+ $('dbgBreak').disabled=!session||['ending','exited','error'].includes(debugPhase);
+ $('dbgStop').disabled=!session||['ending','exited'].includes(debugPhase);
+ $('dbgForceStop').disabled=!session||!forceCancelReady;
+ const names={idle:'尚未开始',starting:'正在启动',running:'运行中',stopped:'已暂停',waiting:'等待响应',ending:'正在结束',exited:'会话已结束',error:'出现错误'};
+ $('debugState').textContent=names[debugPhase]||'等待事件';
+}
+function breakpoint(){
+ const file=$('breakFile').value.trim().replace(/\\/g,'/'),value=$('breakLine').value.trim(),line=value?Number(value):0;
+ if(file&&(/^[\\/]/.test(file)||/^[A-Za-z]:/.test(file)||/[\x00-\x1f:]/.test(file)||file.split(/[\\/]/).some(x=>!x||x==='..')))throw Error('断点路径须相对于项目根目录，不能包含上级路径。');
+ if(file&&(!Number.isSafeInteger(line)||line<1||line>1000000))throw Error('填写源码路径后，请指定 1–1000000 范围内的行号。');
+ if(!file&&line)throw Error('请填写断点的相对源码路径，或清空行号。');
+ cfg.break_file=file;cfg.break_line=line;return {file,line};
+}
+function clearDebugger(){
+ debugPhase='idle';$('location').textContent='等待调试器返回停止位置';
+ $('sourceCode').textContent='可先填写相对项目根目录的源码路径与行号，再点击左侧「调试」。\n源码只在调试器返回停止事件后显示。';
+ $('locals').textContent='等待停止事件';$('stack').textContent='等待停止事件';updateDebugger();
+}
+function command(op){
+ if(active!=='debug'||!['next','step','out','continue','pause','break','stop'].includes(op))return;
+ if(['next','step','out','continue'].includes(op)&&debugPhase!=='stopped')return;
+ if(op==='pause'&&!['starting','running'].includes(debugPhase))return;
+ if(['break','stop'].includes(op)&&['ending','exited'].includes(debugPhase))return;
+ const cmd={op};
+ if(op==='break'){try{Object.assign(cmd,breakpoint());if(!cmd.file)throw Error('请先填写相对源码路径与行号。')}catch(e){toast(e.message);return}}
+ if(op==='stop'){
+   debugPhase='ending';debugStopPending=true;$('build').disabled=true;$('buildtext').textContent='正在结束调试…';status('正在结束调试','busy');
+   clearTimeout(gracefulTimer);gracefulTimer=setTimeout(()=>{
+     if(active==='debug'&&debugStopPending){forceCancelReady=true;$('build').disabled=false;$('buildtext').textContent='强制取消';$('dbgForceStop').hidden=false;updateDebugger();append('[调试] 停止仍在等待。如无响应，可强制取消本次 SSH 任务。\n','info')}
+   },5000)
+ }
+ else if(op!=='break'){debugPhase=op==='pause'?'waiting':'running';status(op==='pause'?'正在请求暂停':'进程运行中 · 显示上次停止位置','busy')}
+ updateDebugger();post('debugCommand',{cmd});
+}
+function debugEvent(data){
+ const d=data||{};
+ if(d.event==='log'){if(typeof d.text==='string')append(d.text);return}
+ if(d.event==='stop'){
+   debugPhase='stopped';
+   const file=typeof d.file==='string'?d.file:'未知源码位置';
+   const line=Number.isInteger(d.line)&&d.line>0?':'+d.line:'';
+   $('location').textContent=file+line+(typeof d.func==='string'&&d.func?'  ·  '+d.func:'');
+   if(typeof d.reason==='string'&&d.reason){const why=document.createElement('small');why.textContent=d.reason;$('location').appendChild(why)}
+   for(const [id,key,empty] of [['sourceCode','source','调试器未返回源码。'],['locals','locals','此位置未返回局部变量。'],['stack','stack','调试器未返回调用栈。']])$(id).textContent=typeof d[key]==='string'&&d[key]?d[key].slice(0,200000):empty;
+   if(d.source && Number.isInteger(d.sourceStart) && d.sourceStart>0) {
+     const box=$('sourceCode'),lines=d.source.slice(0,200000).split('\n');
+     box.replaceChildren();
+     lines.forEach((line,i)=>{
+       const no=i+d.sourceStart, row=document.createElement('span'),num=document.createElement('span');
+       row.className='code-row'+(no===d.line?' active-line':'');num.className='code-num';num.textContent=String(no);
+       num.title='将此行填入断点栏，点「设断点」生效';
+       num.onclick=()=>{if(file && !file.startsWith('/')){$('breakFile').value=file;$('breakLine').value=no;cfg.break_file=file;cfg.break_line=no;}};
+       row.append(num,document.createTextNode(line));box.appendChild(row);
+     })
+   }
+   showPane('debug');
+   requestAnimationFrame(()=>{const a=$('sourceCode').querySelector('.active-line');if(a)a.scrollIntoView({block:'center',inline:'nearest'})});
+   status('已暂停 · 可查看现场或单步执行','good');
+ }else if(d.event==='exit'){debugPhase='exited';append('[调试] '+(d.text||'目标进程已退出。')+'\n','info');status('调试进程已退出','good')}
+ else if(d.event==='error'){debugPhase='error';append('[调试] '+(d.text||d.message||'调试器报告错误。')+'\n','err');status('调试出现错误','bad')}
+ updateDebugger();
+}
 function lock(a){
  active=a; document.querySelectorAll('[data-lock]').forEach(x=>x.disabled=!!a);
+ if(!a){clearTimeout(gracefulTimer);forceCancelReady=false;debugStopPending=false;$('dbgForceStop').hidden=true;}
  $('build').classList.toggle('stop',!!a);$('build').disabled=false;
- $('play').style.display=a?'none':'block';$('buildtext').textContent=a?'取消任务':idleButton();
+ $('play').style.display=a?'none':'block';$('buildtext').textContent=a?(a==='debug'?'结束调试':'取消任务'):idleButton();updateDebugger();
  clearInterval(timer);if(a){start=performance.now();elapsed(0);timer=setInterval(()=>elapsed((performance.now()-start)/1000),200)}
 }
 function clearLog(){raw='';$('log').replaceChildren();$('log').hidden=true;$('blank').hidden=false}
@@ -242,12 +340,15 @@ function render(){
  $('projectPath').textContent=p?'\u200e'+p+'\u200e':'或将文件夹拖到窗口中';
  $('hintTitle').textContent=p?'项目已就绪':'把应用交给 Mac 构建';
  $('hint').textContent=p?'先预览将要上传的源码，再开始构建。产物会在成功后自动取回。':'选择项目所在文件夹，或载入示例。从源码同步到应用打包，日志都在这里。';
- $('arch').value=cfg.arch;$('minos').value=cfg.min_os;$('iosmin').value=cfg.ios_min;$('scheme').value=cfg.scheme;
+ $('arch').value=cfg.arch;$('minos').value=cfg.min_os;$('iosmin').value=cfg.ios_min;$('scheme').value=cfg.scheme;$('breakFile').value=cfg.break_file;$('breakLine').value=cfg.break_line||'';
  modeUI();target();
 }
 function modeUI(){
  const m=mode();
- $('preview').hidden=cfg.kind!=='macapp';$('macTarget').hidden=!!m.ios;$('iosTarget').hidden=!m.ios;$('schemeBox').hidden=!m.xcode;
+ $('runtimeActions').hidden=!m.xcode;$('runtimeHint').hidden=!m.xcode;$('debugTab').hidden=!m.xcode;
+ if(!m.xcode&&pane==='debug')showPane('output');
+ $('runtimeHint').textContent=m.ios?'预览、调试与运行日志使用 iOS 模拟器，非真机；需要已安装的模拟器运行时。':'在 Mac 桌面运行应用。预览、调试与运行日志均使用独立 Debug 构建。';
+ $('macTarget').hidden=!!m.ios;$('iosTarget').hidden=!m.ios;$('schemeBox').hidden=!m.xcode;
  $('modeTitle').textContent=m.title;$('modeDetail').textContent=m.detail;$('modeNote').classList.toggle('warning',!!m.warning);
  $('xcodeSettings').hidden=!m.xcode;$('exportBox').hidden=cfg.kind!=='ios';
  $('artifacts').disabled=!!m.xcode;$('artifacts').placeholder=m.xcode?'Xcode 模式自动收集应用与安装包':'如 bin/demo; lib/libdemo.a';
@@ -276,9 +377,13 @@ $('minos').onblur=()=>{if(target())$('minos').value=cfg.min_os};
 $('iosmin').oninput=target;$('iosmin').onblur=()=>{if(target())$('iosmin').value=cfg.ios_min};$('scheme').oninput=target;
 function run(a){
  if(active||!cfg)return;
+ if(['preview','debug','logs'].includes(a)&&!mode().xcode){toast('预览、调试和运行日志仅支持 Xcode 应用。');return}
  if(a!=='doctor'&&!target()){$(mode().ios?'iosmin':'minos').focus();return}
  if(a!=='doctor'&&!cfg.project){toast('请先选择项目文件夹，也可以载入示例。');return}
- clearLog();lock(a);status(labels[a]+'中','busy');append('› '+labels[a]+'\n','info');
+ if(a==='debug'){try{breakpoint()}catch(e){showPane('debug');toast(e.message);return}}
+ clearLog();clearDebugger();if(a==='debug'){debugPhase='starting';showPane('debug')}else showPane('output');lock(a);status(labels[a]+'中','busy');append('› '+labels[a]+'\n','info');
+ if(['preview','debug','logs'].includes(a))append(mode().ios?'[运行目标] iOS 模拟器 · 独立 Debug 构建；不会安装到真机或导出 IPA。\n':'[运行目标] Mac 桌面 · 独立 Debug 构建。\n','info');
+ if(['preview','debug','logs'].includes(a)&&mode().ios)$('summary').textContent='iOS 模拟器 · Debug · 不使用真机，不执行 IPA 导出';
  if(a!=='list'){
    if(a==='doctor')connect('正在检查','checking');
    if(!cfg.batch)append('如需登录，请在 OpenSSH 窗口中输入密码。\n');
@@ -305,18 +410,29 @@ $('kind').onchange=e=>{cfg.kind=e.target.value;modeUI();target()};
 for(const id of ['Debug','Release'])$(id).onclick=()=>{cfg.profile=id;render()};
 for(const a of ['list','doctor','sync'])$(a).onclick=()=>run(a);
 $('preview').onclick=()=>run('preview');
-$('build').onclick=()=>{if(active){post('cancel');$('build').disabled=true;$('buildtext').textContent='正在取消…';return}run('build')};
+$('debug').onclick=()=>run('debug');$('runtimeLogs').onclick=()=>run('logs');
+$('logTab').onclick=()=>showPane('output');$('debugTab').onclick=()=>showPane('debug');
+for(const [id,op] of [['dbgContinue','continue'],['dbgNext','next'],['dbgStep','step'],['dbgOut','out'],['dbgPause','pause'],['dbgStop','stop'],['dbgBreak','break']])$(id).onclick=()=>command(op);
+for(const id of ['breakFile','breakLine'])$(id).oninput=()=>{cfg.break_file=$('breakFile').value.trim();cfg.break_line=Number($('breakLine').value)||0};
+function forceCancel(){if(active!=='debug'||!forceCancelReady)return;post('cancel');forceCancelReady=false;$('dbgForceStop').disabled=true;$('build').disabled=true;$('buildtext').textContent='正在强制取消…';status('正在关闭本次 SSH 通道','busy')}
+$('dbgForceStop').onclick=forceCancel;
+$('build').onclick=()=>{if(active){if(active==='debug'){if(forceCancelReady)forceCancel();else command('stop')}else{post('cancel');$('build').disabled=true;$('buildtext').textContent='正在取消…'}return}run('build')};
 $('copy').onclick=async()=>{if(!raw)return toast('暂无日志');try{await navigator.clipboard.writeText(raw);toast('已复制日志')}catch{
  const a=document.createElement('textarea');a.value=raw;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?'已复制日志':'请选中日志，按 Ctrl+C 复制')
 }};
 $('clear').onclick=clearLog;
-window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!$('modal').open){e.preventDefault();run('build')}});
+window.addEventListener('keydown',e=>{
+ if(active==='debug'&&!$('modal').open){
+   const b=({F5:'dbgContinue',F10:'dbgNext',F11:e.shiftKey?'dbgOut':'dbgStep'})[e.code];
+   if(b){e.preventDefault();if(!e.repeat&&!$(b).disabled)$(b).click();return;}
+ }
+ if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!$('modal').open){e.preventDefault();run('build')}});
 window.receive=m=>{
  switch(m.op){
  case 'init':cfg=normalize(m.cfg);test=m.test;render();if(test)$('sample').click();break;
  case 'project':{
  const sample=pendingSample;pendingSample=false;
- if(cfg.project!==m.path||sample){cfg.project=m.path;cfg.artifacts=[];clearLog();$('time').textContent='';status('就绪')}
+ if(cfg.project!==m.path||sample){cfg.project=m.path;cfg.artifacts=[];cfg.break_file='';cfg.break_line=0;clearLog();clearDebugger();$('time').textContent='';status('就绪')}
  if(sample){cfg.kind='macapp';cfg.profile='Release';cfg.scheme='';cfg.project_file='';cfg.ios_min='';cfg.export_plist='ExportOptions.plist'}
  render();if(test){
     $('arch').value='arm64';$('minos').value='10.15';if(target())return post('verified',{ok:false});
@@ -325,17 +441,19 @@ window.receive=m=>{
  case 'output':$('output').value=m.path;break;
  case 'saved':$('modal').close();toast('设置已保存');break;
  case 'info':append(m.text,'info');break;
- case 'error':pendingSample=false;if(active)lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
+ case 'error':pendingSample=false;if(active&&active!=='debug')lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
+ case 'debugEvent':debugEvent(m.data);break;
  case 'log':append(m.text);if(m.text.includes('[增量]')){connect('已通过 SSH 验证','good');status('同步源码中','busy')}
  if(m.text.includes('[sync]')&&active==='build')status(mode().xcode?'Mac 正在构建与打包':'Mac 正在编译','busy');
- if(m.text.includes('[预览]'))status('Mac 启动日志','busy');
+ if(m.text.includes('[预览]'))status(mode().ios?'iOS 模拟器启动中':'Mac 应用启动中','busy');
  if(m.text.includes('[回传]'))status('取回产物中','busy');break;
  case 'done':
- lock('');elapsed(m.seconds);
+ if(m.action==='debug')debugPhase=m.ok||m.cancelled?'exited':'error';
+ lock('');elapsed(m.seconds);target();
  if(m.ok){
- status(m.action==='preview'?'预览请求已发送到 Mac':m.action==='build'?(mode().xcode?'构建完成，已取回应用包':'编译成功，已取回产物'):labels[m.action]+'完成','good');
+ status(m.action==='preview'?'预览任务完成，请查看 Mac':m.action==='debug'?'调试会话已结束':m.action==='logs'?'运行日志任务已结束':m.action==='build'?(mode().xcode?'构建完成，已取回应用包':'编译成功，已取回产物'):labels[m.action]+'完成','good');
  if(m.action!=='list')connect(m.action==='doctor'?'连接检查通过':'已验证连接','good');
- if(m.dir)$('outputs').title=m.dir;
+ if(m.dir&&m.action!=='debug')$('outputs').title=m.dir;
  }else{
  status(m.cancelled?'已取消':labels[m.action]+'失败','bad');
  if(m.action==='doctor'||/host key verification|permission denied|connection refused/i.test(raw))connect(m.cancelled?'未检查':'检查未通过','bad');
@@ -343,7 +461,7 @@ window.receive=m=>{
  if(/host key verification/i.test(raw))append('请先点「检查连接」并核对主机指纹。\n','info');
  if(/permission denied/i.test(raw))append('请检查 SSH 登录方式、用户名或远程登录权限。\n','info');
  }
- if(test)post('verified',{ok:m.ok&&raw.includes('合计')&&raw.includes('arm64')&&$('kind').value==='macapp'&&cfg.profile==='Release'&&cfg.scheme===''&&cfg.project_file===''&&$('build').disabled===false&&m.action==='list'});
+ if(test)post('verified',{ok:m.ok&&raw.includes('合计')&&raw.includes('arm64')&&$('kind').value==='macapp'&&cfg.profile==='Release'&&cfg.scheme===''&&cfg.project_file===''&&$('build').disabled===false&&$('runtimeActions').hidden===false&&$('dbgStep').disabled===true&&cfg.break_line===0&&m.action==='list'});
  break;
  }
 };

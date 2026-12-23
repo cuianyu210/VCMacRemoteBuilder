@@ -12,11 +12,11 @@ Our earlier Reims-Go tests built both C++20 and Rust examples for **ARM64 / macO
 
 Thanks to **Nwflower and the Reims-Go contributors** for making this setup convenient. If it helps you too, consider [giving Reims-Go a star](https://github.com/Nwflower/Reims-Go).
 
-With Xcode 26.6 in an Intel Reims-Go guest we verified both ARM64 and Intel DMGs, viewed the Intel app on the Mac desktop, and retrieved the unsigned iPhoneOS ARM64 bundle. The demo was not signed for an iPhone or tested on a device.
+For v1.2, Xcode 26.6 in an Intel Reims-Go guest produced verified ARM64 and Intel DMGs, a visible Intel app preview, and an unsigned iPhoneOS ARM64 bundle. The demo was not signed for an iPhone or tested on a physical device. These packaging results are separate from the v1.3 debugging workflow.
 
 ## Download
 
-**[VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.2.0 release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.2.0)
+**[VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.3.0 release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.3.0)
 
 This is an **unsigned Windows x64 executable**. Download from this repository, compare the published checksum, and decide whether you trust the binary before running it. A checksum is not a code-signing certificate.
 
@@ -35,9 +35,9 @@ The interface is in Simplified Chinese. Windows needs **OpenSSH Client** and **M
 | **iOS build check** (`ioscheck`) | Unsigned iPhoneOS `.app` and `-unsigned.zip` | Full Xcode and iPhoneOS SDK; for build validation |
 | **CMake / Cargo / Ninja** | Executables, libraries, or selected build outputs | The chosen build system and toolchain |
 
-**An unsigned ZIP is not an IPA and cannot be installed on an iPhone or iPad.** Signed export must succeed; the app does not substitute an unsigned package when signing fails. It does not upload to App Store Connect, install on devices, or notarize macOS apps.
+**An unsigned ZIP is not an IPA and cannot be installed on an iPhone or iPad.** Signed export must succeed; the app does not substitute an unsigned package when signing fails. It does not upload to App Store Connect, install on physical devices, or notarize macOS apps.
 
-For macOS, select ARM64 or Intel and a minimum OS version. iOS builds target **ARM64 devices**, not the simulator or Mac Catalyst; leave the minimum iOS version empty to use the project setting. A deployment target cannot make incompatible dependencies work on older systems.
+For macOS, select ARM64 or Intel and a minimum OS version. iOS **packaging** targets **ARM64 devices**, not the simulator or Mac Catalyst; leave the minimum iOS version empty to use the project setting. A deployment target cannot make incompatible dependencies work on older systems.
 
 ## Prepare the Mac
 
@@ -86,6 +86,24 @@ rustup target add aarch64-apple-darwin
 rustup target add x86_64-apple-darwin
 ```
 
+## Preview, source debugging, and runtime logs
+
+The three runtime actions are separate from packaging and are available for the Xcode modes:
+
+| Action | What it does |
+|---|---|
+| **预览** — Preview | Builds a separate Debug app and launches it on the Mac desktop or in iOS Simulator. |
+| **调试** — Debug | Starts an LLDB session; stopped events populate the source location, locals, and stack in **调试现场**. |
+| **运行日志** — Runtime logs | Runs the Debug app and streams its output for a bounded observation session, without starting an interactive debugger. |
+
+For both `ios` and `ioscheck`, these actions use **iOS Simulator, never a connected iPhone or iPad**. The worker creates or reuses an app-managed simulator; install a compatible iOS Simulator runtime in Xcode first. Simulator builds are distinct from the device app/IPA used for packaging.
+
+Log in to the Mac graphical desktop with the SSH account. Mac preview/debugging needs a runnable host-architecture build; the Debug configuration must include usable symbols. If macOS requests developer-tool authorization, resolve that on the Mac. A failed launch or denied debugger attachment is reported as an error, not a successful preview.
+
+Open **调试现场** before starting to optionally enter a source path relative to the project root and a line number, for example `BuildCheck.mm` and `80`. During a stop, inspect the returned source, current position, locals, and stack; use **继续**, **单步跳过**, **单步进入**, **跳出**, **暂停**, or **设断点**. Missing source or optimized-out variables can limit what LLDB reports. The UI does not accept arbitrary LLDB commands or expressions.
+
+**停止** asks the debugger to end cleanly. If it remains unresponsive, **强制取消** becomes available after five seconds and closes the current SSH task. Debugging does not publish a new distributable archive or replace the last successful package. To make a DMG or signed IPA, finish the runtime session and use **构建并打包**.
+
 ## Sync, results, and VS Code
 
 Only build **trusted projects**: Xcode build phases and other build scripts execute under the Mac account. The separate build directory is not a security sandbox. Preview first; exclusions are not a complete secret scanner.
@@ -111,11 +129,6 @@ cargo test --release --locked -- --nocapture
 ```
 
 Local tests cover protocol and artifact checks; they do not prove a specific Mac SDK, signing identity, or distribution configuration works. Test those on your Mac before distributing an app.
-
-## Preview on the Mac
-
-Select the macOS app mode and the architecture of the build Mac. Click **在 Mac 上预览** (Preview on Mac). This creates a separate Debug build and asks the logged-in Mac desktop to launch it. Use the same account for the graphical session and SSH. The first 12 seconds of stdout and stderr are streamed to Windows. Interact with the app on the Mac; closing the log does not quit it. This runs trusted code, not a screen viewer, LLDB session or device installer. It does not replace apps in /Applications.
-
 
 ## License
 

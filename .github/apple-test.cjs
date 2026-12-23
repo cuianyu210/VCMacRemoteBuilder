@@ -3,7 +3,8 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const assets=path.resolve(__dirname,'../assets'), source=path.join(assets,'BuildCheck');
-const code=Buffer.from("'use strict';\n"+['target.cjs','apple.cjs','build.cjs','worker.cjs'].map(f=>fs.readFileSync(path.join(assets,f),'utf8')).join('\n'));
+const py=JSON.stringify(fs.readFileSync(path.join(assets,'vcdebug.py'),'utf8'));
+const code=Buffer.from("'use strict';\nconst vcPython="+py+";\n"+['debug.cjs','target.cjs','apple.cjs','build.cjs','worker.cjs'].map(f=>fs.readFileSync(path.join(assets,f),'utf8')).join('\n'));
 const bootstrap="require('node:os').homedir=()=>process.env.TEST_GUEST;const fs=require('node:fs'),b=Buffer.alloc("+code.length+");for(let i=0;i<b.length;){let n=fs.readSync(0,b,i,b.length-i,null);if(!n)throw Error('short read');i+=n}Function('require',b.toString('utf8'))(require)";
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const files=[], contents=[];
