@@ -12,6 +12,8 @@ Our earlier Reims-Go tests built both C++20 and Rust examples for **ARM64 / macO
 
 Thanks to **Nwflower and the Reims-Go contributors** for making this setup convenient. If it helps you too, consider [giving Reims-Go a star](https://github.com/Nwflower/Reims-Go).
 
+With Xcode 26.6 in an Intel Reims-Go guest we verified both ARM64 and Intel DMGs, viewed the Intel app on the Mac desktop, and retrieved the unsigned iPhoneOS ARM64 bundle. The demo was not signed for an iPhone or tested on a device.
+
 ## Download
 
 **[VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.2.0 release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.2.0)

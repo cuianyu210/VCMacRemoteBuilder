@@ -1050,6 +1050,38 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn apple_delivery_modes() -> Result<()> {
+        let mut c = crate::Config::default();
+        let tmp = tempfile::tempdir()?;
+        let dir = PathBuf::from(crate::setup::sample(tmp.path())?);
+        assert!(dir
+            .join("BuildCheck.xcodeproj/xcshareddata/xcschemes/BuildCheck.xcscheme")
+            .is_file());
+        assert!(dir.join("BuildCheck.mm").is_file());
+        assert_eq!(c.kind, "macapp");
+        for k in ["macapp", "ios", "ioscheck"] {
+            c.kind = k.into();
+            assert_eq!(kind_for(&c, &dir, true)?, k);
+            validate_target(&c)?;
+        }
+        c.ios_min = "15.0".into();
+        validate_target(&c)?;
+        c.ios_min = "15.0/..".into();
+        assert!(validate_target(&c).is_err());
+        c.ios_min.clear();
+        c.project = dir.to_string_lossy().into_owned();
+        let err = run(
+            &c,
+            "preview",
+            &tmp.path().join("out"),
+            Arc::new(|_| {}),
+            Arc::new(AtomicBool::new(false)),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("预览"));
+        Ok(())
+    }
+    #[test]
     fn target_settings() {
         let mut c: crate::Config = serde_json::from_str(r#"{"jobs":4}"#).unwrap();
         assert_eq!(c.arch, "x86_64");

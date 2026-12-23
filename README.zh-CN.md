@@ -12,6 +12,8 @@
 
 感谢 **Nwflower 和 Reims-Go 的贡献者们**。如果它也帮你省了事，欢迎去 [Reims-Go 仓库点个 Star](https://github.com/Nwflower/Reims-Go)。
 
+在 Reims-Go 的 Intel 客户机上，我们用 Xcode 26.6 实测了 BuildCheck：ARM64 和 Intel 的 DMG 均通过校验；Intel 桌面预览可见；iPhoneOS ARM64 未签名包已回传。没有用示例申请签名或验证真机安装。
+
 ## 下载
 
 **[下载 VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.2.0 发布页](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.2.0)
