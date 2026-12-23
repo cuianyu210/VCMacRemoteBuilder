@@ -100,7 +100,9 @@ For both `ios` and `ioscheck`, these actions use **iOS Simulator, never a connec
 
 Log in to the Mac graphical desktop with the SSH account. Mac preview/debugging needs a runnable host-architecture build; the Debug configuration must include usable symbols. If macOS requests developer-tool authorization, resolve that on the Mac. A failed launch or denied debugger attachment is reported as an error, not a successful preview.
 
-Open **调试现场** before starting to optionally enter a source path relative to the project root and a line number, for example `BuildCheck.mm` and `80`. During a stop, inspect the returned source, current position, locals, and stack; use **继续**, **单步跳过**, **单步进入**, **跳出**, **暂停**, or **设断点**. Missing source or optimized-out variables can limit what LLDB reports. The UI does not accept arbitrary LLDB commands or expressions.
+Open **调试现场** before starting to optionally enter a source path relative to the project root and a line number, for example `BuildCheck.mm` and `33`. During a stop, inspect the returned source, current position, locals, and stack; use **继续**, **单步跳过**, **单步进入**, **跳出**, **暂停**, or **设断点**. Missing source or optimized-out variables can limit what LLDB reports. The UI does not accept arbitrary LLDB commands or expressions.
+
+**Try it:** load the example and set the file and line above. Start debugging, then press **F5** at main. After line 33 is hit, use **F10** (step over), **F11** (step into) and **Shift+F11** (step out). Click a line number to populate the breakpoint controls, then confirm with **设断点**. Sessions are bounded: 5 minutes for debugging, 60 seconds for logs and 12 seconds of startup output for preview. Objective-C method frames show source and stack only to avoid an Xcode 26 LLDB object-inspection issue.
 
 **停止** asks the debugger to end cleanly. If it remains unresponsive, **强制取消** becomes available after five seconds and closes the current SSH task. Debugging does not publish a new distributable archive or replace the last successful package. To make a DMG or signed IPA, finish the runtime session and use **构建并打包**.
 
