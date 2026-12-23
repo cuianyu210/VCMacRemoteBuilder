@@ -4,6 +4,14 @@
 
 A single-file Windows desktop app for building macOS projects over SSH. Edit locally, choose a Mac target, and get the build results back without managing a folder of helper scripts.
 
+## Recommended VM for Windows: [Reims-Go](https://github.com/Nwflower/Reims-Go)
+
+If you want to keep your editor and your macOS build machine on the same Windows PC, **we recommend [Reims-Go](https://github.com/Nwflower/Reims-Go)**. One detail we especially appreciate is its **Connection → SSH** panel. It shows the forwarded address, so you can point MacBuild at the VM without looking up the guest IP or exposing SSH to the whole LAN.
+
+We tested this setup on an Intel macOS guest. Both the C++20 and Rust examples built for **ARM64 (macOS 13.0)** and **Intel (macOS 14.0)**. We checked the architecture and deployment target in all four returned binaries and ran the two Intel builds on the guest.
+
+Thanks to **Nwflower and the Reims-Go contributors** for making this workflow so convenient. If you find it useful too, [give Reims-Go a star](https://github.com/Nwflower/Reims-Go). A physical Mac reachable over SSH works as well.
+
 ## Download
 
 **[Download MacBuild.exe](https://github.com/cuianyu210/MacRemoteBuilder/releases/latest/download/MacBuild.exe)** · [SHA-256 checksum](https://github.com/cuianyu210/MacRemoteBuilder/releases/latest/download/MacBuild.exe.sha256) · [v1.1.0 release](https://github.com/cuianyu210/MacRemoteBuilder/releases/tag/v1.1.0)
@@ -67,9 +75,9 @@ The app sources `activate.zsh` for each SSH job using `/bin/zsh -f`; it does not
 
 1. Run `MacBuild.exe`, enter your SSH and DevKit settings, and choose **检查连接** (Check connection).
 2. For a new host, compare the SSH fingerprint with the Mac's host key before accepting it. Password prompts belong to Windows OpenSSH; the app does not store passwords. Key-only mode uses your existing SSH credentials.
-3. Choose a project folder, or load the bundled example. Preview the source list before the first upload.
-4. Choose the build system, architecture, minimum OS, and build configuration, then build.
-5. Open the result folder when the build finishes. It contains the archive, extracted files, and a result report; logs are saved separately beside the result.
+3. Choose a project folder, or select **载入示例** (Load example). Use **预览文件** to review the upload list.
+4. Choose the build system, architecture, minimum OS, and build configuration. Click **开始编译** (Build).
+5. Click **打开产物目录** (Open results) when the build finishes. It contains the archive, extracted files, and a result report; logs are saved separately beside the result.
 
 Automatic detection checks the project root for `CMakeLists.txt`, then `Cargo.toml`, then `build.ninja`. Standalone Ninja rules must honor `CC`, `CXX`, or `MACBUILD_ARCH` for cross-architecture builds. The app verifies returned Mach-O files rather than assuming the rule used the requested target.
 

@@ -4,6 +4,14 @@
 
 在 Windows 编辑代码，把 macOS 当作远程编译机。MacBuild 通过 SSH 增量同步源码，调用 CMake + Ninja、Cargo 或独立 Ninja，实时显示日志，成功后自动取回产物。
 
+## Windows 上的 macOS 虚拟机，推荐使用 [Reims-Go](https://github.com/Nwflower/Reims-Go)
+
+如果你也想在一台 Windows 电脑上写代码、编译 Mac 程序，**推荐试试 [Reims-Go](https://github.com/Nwflower/Reims-Go)**。我们尤其喜欢它的「连接 → SSH」面板：转发地址直接列在那里，照着填进 MacBuild 就能用。不必反复查虚拟机的 IP，也不用把 SSH 端口开放给整个局域网。
+
+这次我们就在 Reims-Go 的 Intel macOS 虚拟机上，用 C++20 和 Rust 分别构建了 **ARM64（最低 macOS 13.0）** 和 **Intel（最低 macOS 14.0）** 两个版本。四份产物回传后都核对了架构和最低系统版本，两个 Intel 程序也在虚拟机里跑通了。
+
+感谢 **Nwflower 和 Reims-Go 的贡献者们**，把虚拟机和 Windows 之间的连接做得这么顺手。如果它也帮你省了事，欢迎去 [Reims-Go 仓库点个 Star](https://github.com/Nwflower/Reims-Go)。已有实体 Mac 的话，直接用 SSH 连接也可以。
+
 ## 下载与运行
 
 - [下载 MacBuild.exe](https://github.com/cuianyu210/MacRemoteBuilder/releases/latest/download/MacBuild.exe)
