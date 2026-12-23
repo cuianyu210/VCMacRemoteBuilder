@@ -94,11 +94,14 @@ function abValidateZip(file) {
   } finally { abFs.closeSync(fd); }
 }
 
-async function runApple({ kind, profile, jobs, source, build, log, targetArch = 'arm64', minOS = '13.0', scheme = '', projectFile = '', exportPlist = '', iosMin = '', action='build', breakFile='', breakLine=0 }) {
-  const session = ['preview', 'debug', 'logs'].includes(action);
+async function runApple({ kind, profile, jobs, source, build, log, targetArch = 'arm64', minOS = '13.0', scheme = '', projectFile = '', exportPlist = '', iosMin = '', action='build', breakFile='', breakLine=0, device }) {
+  const session = ['preview', 'debug', 'logs', 'siminstall'].includes(action);
+  const deploy = action === 'deploy';
   const simulator = session && kind !== 'macapp';
   if (session && profile !== 'Debug') throw Error('预览、日志与单步调试必须使用 Debug 配置。');
-  if (!session && action !== 'build') throw Error('未知 Apple 构建操作。');
+  if (action === 'siminstall' && kind !== 'ioscheck') throw Error('模拟器安装必须选择 iOS 模拟器 / Debug，不会改为真机部署。');
+  if (deploy && (kind !== 'ios' || profile !== 'Debug')) throw Error('真机开发部署只支持 iOS / Debug，不使用分发 IPA。');
+  if (!session && !deploy && action !== 'build') throw Error('未知 Apple 构建操作。');
   if (!['macapp', 'ios', 'ioscheck'].includes(kind)) throw Error('未知 Apple 构建方式。');
   if (!['Debug', 'Release'].includes(profile) || !Number.isInteger(jobs) || jobs < 1 || jobs > 128) throw Error('请检查构建配置和并行任务数。');
   if (typeof log !== 'function' || ![source, build].every(p => typeof p === 'string' && abPath.isAbsolute(p))) throw Error('源码和构建目录必须为绝对路径。');
@@ -120,17 +123,31 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
   // its own toolchain, SDK and deployment target for each Apple platform.
   for(const k of ['CC','CXX','AR','LD','RANLIB','SDKROOT','ARCHS','CFLAGS','CXXFLAGS','LDFLAGS','MACOSX_DEPLOYMENT_TARGET','IPHONEOS_DEPLOYMENT_TARGET']) delete env[k];
   if (!env.DEVELOPER_DIR && abFs.existsSync('/Applications/Xcode.app/Contents/Developer')) env.DEVELOPER_DIR = '/Applications/Xcode.app/Contents/Developer';
+  const physicalRequest = deploy ? dvRequest(device) : null;
+  const physical = deploy ? await dvSelected(physicalRequest.id, env) : null;
+  const redact = text => physical ? dvRedact(text, [physical.core, physical.udid]) : text;
+  if (deploy) log('[真机] 已重新核对所选设备：' + physical.public.name + ' · ' + physical.public.model + '\n');
   const run = (exe, args, quiet = false) => new Promise((resolve, reject) => {
-    log('$ ' + exe + ' ' + args.map(a => JSON.stringify(a)).join(' ') + '\n');
+    log(redact('$ ' + exe + ' ' + args.map(a => JSON.stringify(a)).join(' ') + '\n'));
     const child = abSpawn(exe, args, { cwd: source, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '', tooLarge = false;
+    const pendingLogs = { out: '', err: '' };
+    const streamLog = (key, s, flush = false) => {
+      if (!physical) { if (s) log(s); return; }
+      pendingLogs[key] += s;
+      let end = flush ? pendingLogs[key].length : pendingLogs[key].lastIndexOf('\n') + 1;
+      if (pendingLogs[key].length > 1024 * 1024) end = Math.max(end, pendingLogs[key].length - 256);
+      if (end) { log(redact(pendingLogs[key].slice(0, end))); pendingLogs[key] = pendingLogs[key].slice(end); }
+    };
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
-    child.stdout.on('data', s => { if (!quiet) {log(s);return;} if (stdout.length < 64 * 1024 * 1024) stdout += s; else { tooLarge = true; child.kill(); } });
-    child.stderr.on('data', s => { log(s); if (stderr.length < 8 * 1024 * 1024) stderr += s; });
+    child.stdout.on('data', s => { if (!quiet) {streamLog('out', s);return;} if (stdout.length < 64 * 1024 * 1024) stdout += s; else { tooLarge = true; child.kill(); } });
+    child.stderr.on('data', s => { streamLog('err', s); if (stderr.length < 8 * 1024 * 1024) stderr += s; });
     child.on('error', e => reject(Error('无法启动 Apple 工具：' + exe + '；' + e.message)));
     child.on('close', (code, signal) => {
+      streamLog('out', '', true); streamLog('err', '', true);
       if (tooLarge) reject(Error('Apple 工具输出超过限制。'));
-      else if (code !== 0) reject(Error(abPath.basename(exe) + ' 失败（退出码 ' + code + (signal ? '，信号 ' + signal : '') + '）。' + (quiet ? stdout.slice(-500) : '') + stderr.slice(-350)));
+      else if (code !== 0 && deploy) reject(dvFailure(stdout + '\n' + stderr, 'Xcode 开发构建'));
+      else if (code !== 0) reject(Error(redact(abPath.basename(exe) + ' 失败（退出码 ' + code + (signal ? '，信号 ' + signal : '') + '）。' + (quiet ? stdout.slice(-500) : '') + stderr.slice(-350))));
       else resolve({ stdout, stderr });
     });
   });
@@ -176,7 +193,7 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
   }
   if (!scheme || !schemes.includes(scheme)) throw Error('请指定可用的共享 scheme：' + schemes.join('、'));
   let exportOptions;
-  if (kind === 'ios' && !session) {
+  if (kind === 'ios' && !session && !deploy) {
     exportOptions = relative(exportPlist || 'ExportOptions.plist', 'ExportOptions.plist');
     if (!abFs.statSync(exportOptions).isFile()) throw Error('签名 IPA 导出需要 ExportOptions.plist 文件。');
     const options = json(await run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', exportOptions], true));
@@ -185,7 +202,7 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
   }
   const staging = abFs.mkdtempSync(abPath.join(build, 'apple-'));
   const sim = simulator ? await vcPrepareSimulator({ build, env, log, run, iosMin }) : null;
-  const derived = abPath.join(build, simulator ? 'DerivedData-Simulator-Debug' : 'DerivedData');
+  const derived = deploy ? abPath.join(staging, 'DerivedData') : abPath.join(build, simulator ? 'DerivedData-Simulator-Debug' : 'DerivedData');
   if (abFs.existsSync(derived)) { if (abFs.lstatSync(derived).isSymbolicLink() || !abFs.statSync(derived).isDirectory()) throw Error('DerivedData 不是独立目录。'); }
   else abFs.mkdirSync(derived, { mode: 0o700 });
   log('[构建目录] ' + staging + '\n');
@@ -195,6 +212,13 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
   else if (simulator) {
     common.push('-sdk', 'iphonesimulator', '-destination', 'platform=iOS Simulator,id=' + sim.udid, 'ARCHS=' + sim.arch, 'ONLY_ACTIVE_ARCH=NO', 'CODE_SIGN_IDENTITY=-', 'CODE_SIGNING_ALLOWED=YES');
     if (iosMin) common.push('IPHONEOS_DEPLOYMENT_TARGET=' + iosMin);
+  } else if (deploy) {
+    common.push('-sdk', 'iphoneos', '-destination', 'platform=iOS,id=' + physical.udid, 'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=NO', 'CODE_SIGNING_ALLOWED=YES', 'CODE_SIGNING_REQUIRED=YES', 'CODE_SIGN_IDENTITY=Apple Development');
+    if (iosMin) common.push('IPHONEOS_DEPLOYMENT_TARGET=' + iosMin);
+    if (physicalRequest.team) common.push('DEVELOPMENT_TEAM=' + physicalRequest.team);
+    if (physicalRequest.bundle) common.push('PRODUCT_BUNDLE_IDENTIFIER=' + physicalRequest.bundle);
+    if (physicalRequest.provision) common.push('-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration');
+    log(physicalRequest.provision ? '[签名] 已明确允许 Xcode 更新开发描述文件及注册所选设备。\n' : '[签名] 仅使用 Mac 现有开发证书与描述文件，不自动注册设备。\n');
   } else {
     common.push('-sdk', 'iphoneos', '-destination', 'generic/platform=iOS', 'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=NO');
     if (iosMin) common.push('IPHONEOS_DEPLOYMENT_TARGET=' + iosMin);
@@ -246,7 +270,11 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
     return contained(abPath.join(applications, apps[0]), products);
   };
   const portableName = name => (name.replace(/\.app$/, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 96) || 'Application') + '.app';
-  if (kind === 'ioscheck' || session) {
+  if (kind === 'ioscheck' || session || deploy) {
+    if (deploy) {
+      const beforeBuild = await dvSelected(physicalRequest.id, env);
+      if (beforeBuild.core !== physical.core || beforeBuild.udid !== physical.udid) throw Error('开始构建前设备身份已变化，请重新选择。');
+    }
     await run('/usr/bin/xcrun', [...common, 'build']);
     const settings = json(await run('/usr/bin/xcrun', [...common, '-showBuildSettings', '-json'], true));
     let candidates = settings.filter(t => t.buildSettings && t.buildSettings.PRODUCT_TYPE === 'com.apple.product-type.application' && /\.app$/.test(t.buildSettings.FULL_PRODUCT_NAME || ''));
@@ -259,8 +287,27 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
     const output = abPath.join(staging, portableName(abPath.basename(original)));
     await run('/usr/bin/ditto', [original, output]);
     await appInfo(output);
+    if (deploy) {
+      const info = await plist(abPath.join(output, 'Info.plist'));
+      const selected = await dvSelected(physicalRequest.id, env);
+      if (selected.core !== physical.core || selected.udid !== physical.udid) throw Error('构建期间所选设备身份发生变化，请重新选择。');
+      const signing = await dvValidateApp({ app: output, info, request: physicalRequest, selected, env });
+      if (typeof vcConfirmInstall !== 'function') throw Error('当前工作台没有提供真机安装确认通道。');
+      const approved = await vcConfirmInstall({ event: 'ready', name: selected.public.name, model: selected.public.model, os: selected.public.os,
+        bundle: signing.bundle, team: signing.team, app: output, launch: physicalRequest.launch });
+      if (approved !== true) throw Error('用户取消真机安装；没有向设备安装应用。');
+      await appInfo(output);
+      const currentInfo = await plist(abPath.join(output, 'Info.plist'));
+      const checkedSigning = await dvValidateApp({ app: output, info: currentInfo, request: physicalRequest, selected, env });
+      if (checkedSigning.bundle !== signing.bundle || checkedSigning.team !== signing.team) throw Error('确认后的应用签名发生变化，已取消安装。');
+      const data = await dvInstallApp({ request: physicalRequest, selected, app: output, signing: checkedSigning, env });
+      msg({ type: 'device', data });
+      log('[真机] 安装已完成：' + data.name + ' · ' + data.bundle + (data.launched ? ' · 已启动' : data.launchError ? ' · 启动未成功，安装仍已完成' : '') + '\n');
+      return [];
+    }
     if (session) {
       const info = await plist(abPath.join(output, kind === 'macapp' ? 'Contents/Info.plist' : 'Info.plist'));
+      if (action === 'siminstall') return await vcInstallSimulator({ app: output, info, sim, env, log, run, device });
       const exe = contained(abPath.join(output, kind === 'macapp' ? 'Contents/MacOS' : '', info.CFBundleExecutable), output);
       return await vcRunSession({ app: output, exe, info, sim, staging, source, env, log, action, breakFile, breakLine, run });
     }

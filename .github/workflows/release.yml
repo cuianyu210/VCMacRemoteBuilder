@@ -37,6 +37,11 @@ jobs:
             $version = (cargo +stable metadata --locked --format-version 1 --no-deps | ConvertFrom-Json).packages[0].version
             if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'The release tag must match Cargo.toml.' }
           }
+          node .github/device-test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Select-String -Path README.md -Pattern '[\p{IsCJKUnifiedIdeographs}\u3000-\u303F\uFF01-\uFF60]' -Quiet -Encoding utf8) {
+            throw 'Keep README.md in English. Put the Chinese translation in README.zh-CN.md.'
+          }
           node --version
           cmake --version
           ninja --version
@@ -72,10 +77,13 @@ jobs:
       - name: Package the example for Apple Silicon, Intel and unsigned iOS
         run: |
           xcodebuild -version
+          node .github/device-test.cjs
           node --version
           node .github/apple-test.cjs
       - name: Verify interactive LLDB source stepping on the native host
         run: node .github/lldb-test.cjs
+      - name: Install and launch BuildCheck on a dedicated iPhone simulator
+        run: node .github/apple-test.cjs --simulator
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -101,12 +109,14 @@ jobs:
           cat > notes.md <<'NOTES'
           ## VCMacRemoteBuilder · V.Chord.Yu
           Use **VCMacRemoteBuilder.exe** on Windows to build projects on your Mac over SSH.
+          Install a Debug build on a dedicated iOS Simulator, or confirm deployment to a paired development device.
           Includes macOS APP + DMG, signed iOS IPA export, an unsigned device build check,
           macOS and iOS Simulator preview, startup logs and LLDB source stepping. Also supports CMake, Ninja, Cargo and VS Code.
           Signing requires the appropriate project configuration and an Apple signing identity on your Mac.
 
           ## 中文
           下载 **VCMacRemoteBuilder.exe**，在 Windows 开发，由远端 Mac 构建并打包。
+          新增“安装到 iOS”，默认安装到专用模拟器，真机开发安装需要配对、签名和明确确认。
           支持 APP + DMG、签名 IPA 导出、iOS 未签名编译检查、Mac 与 iOS 模拟器预览、运行日志和 LLDB 源码单步调试。
           在 Mac 上配置签名身份、描述文件和项目的导出选项后才能生成签名 IPA。未签名 ZIP 不可直接安装。
           VC 取自作者的网名 V.Chord.Yu。

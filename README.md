@@ -1,137 +1,136 @@
 # VCMacRemoteBuilder
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[Download for Windows x64](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe) · [Release notes](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.4.0) · [Chinese documentation](README.zh-CN.md)
 
-Build and package Apple apps from Windows, with a Mac doing the actual work. **VC stands for V.Chord.Yu.** The Rust client is one executable: choose a project, watch the build log, and retrieve the app package.
+Edit on Windows. Build, run and debug on a Mac.
 
-## A good companion: [Reims-Go](https://github.com/Nwflower/Reims-Go)
+VCMacRemoteBuilder is a single Windows executable that sends your changes to a Mac over SSH. Xcode runs on the Mac, so the project uses the Mac's SDKs, signing identities and simulators. You see the build log in Windows and get the finished package back there.
 
-For an editor and macOS build VM on the same Windows PC, we recommend **Reims-Go**. Its **Connection → SSH** panel makes the forwarded address easy to find. A physical Mac reachable over SSH works too.
+**VC** stands for **V.Chord.Yu**, the author's online name.
 
-Our earlier Reims-Go tests built both C++20 and Rust examples for **ARM64 / macOS 13.0** and **Intel / macOS 14.0**. We checked the architecture and deployment target of all four returned binaries and ran the two Intel builds on the guest. Those results cover the C++/Rust workflow, not iOS signing or App Store distribution.
+## One PC, two operating systems
 
-Thanks to **Nwflower and the Reims-Go contributors** for making this setup convenient. If it helps you too, consider [giving Reims-Go a star](https://github.com/Nwflower/Reims-Go).
+If you'd like to keep both halves of this workflow on the same Windows PC, we recommend [Reims-Go](https://github.com/Nwflower/Reims-Go). Our favorite detail is the SSH panel: it shows the forwarded address, so you can connect without tracking the guest's IP or opening SSH to the rest of your network.
 
-For v1.2, Xcode 26.6 in an Intel Reims-Go guest produced verified ARM64 and Intel DMGs, a visible Intel app preview, and an unsigned iPhoneOS ARM64 bundle. The demo was not signed for an iPhone or tested on a physical device. These packaging results are separate from the v1.3 debugging workflow.
+We used an Intel macOS guest in Reims-Go to build Intel and Apple Silicon disk images, preview the Intel app and run the iOS example in Simulator. Thanks to Nwflower and the contributors who made that possible. If it works well for you too, consider [giving Reims-Go a star](https://github.com/Nwflower/Reims-Go).
 
-## Download
+A separate Mac works just as well. Use its hostname and SSH port instead.
 
-**[VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.3.0 release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.3.0)
+## Pick the right workflow
 
-This is an **unsigned Windows x64 executable**. Download from this repository, compare the published checksum, and decide whether you trust the binary before running it. A checksum is not a code-signing certificate.
+| Goal | What to use | What you get |
+| --- | --- | --- |
+| Try an iOS app without a phone | Install on iOS, then Simulator | A Debug build installed on a dedicated simulated iPhone on the Mac |
+| Run on your own iPhone or iPad | Install on iOS, then Physical Device | A development-signed Debug app installed on the device you confirm |
+| Distribute a macOS app | macOS app | An `.app` bundle and a verified `.dmg` for Intel or Apple Silicon |
+| Export an iOS app | Signed iOS app | An `.ipa` exported by Xcode using your project's signing settings and export options |
+| Check that an iOS project compiles | iOS build check | An unsigned device `.app` in a ZIP, **not an installable app** |
+| Build a command-line tool or library | CMake, Cargo or Ninja | The selected executable, library or custom output |
 
-```powershell
-Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256
-```
+The two install options build from **source**. Neither installs an arbitrary IPA or converts a ZIP into an installable package. A simulator build and an iPhone build target different platforms, even when both use ARM64.
 
-The interface is in Simplified Chinese. Windows needs **OpenSSH Client** and **Microsoft Edge WebView2 Runtime**; it does not need Python, Node.js, Rust, or a directory of companion scripts to run the release.
+## Set up the build host
 
-## Choose the output you need
+**On Windows**, run [VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe). You need the Windows OpenSSH Client and Microsoft Edge WebView2 Runtime. You don't need Python, Rust, Node.js or VS Code on Windows to use the release.
 
-| Mode | Result | Requirements |
-|---|---|---|
-| **macOS app** (`macapp`, default) | Xcode `.app` and a verified compressed `.dmg` | Full Xcode, macOS SDK, a shared scheme |
-| **Signed iOS app** (`ios`) | Exported `.ipa`, checked for device platform and team signature | Full Xcode, iPhoneOS SDK, valid project signing, certificates/profiles, and `ExportOptions.plist` |
-| **iOS build check** (`ioscheck`) | Unsigned iPhoneOS `.app` and `-unsigned.zip` | Full Xcode and iPhoneOS SDK; for build validation |
-| **CMake / Cargo / Ninja** | Executables, libraries, or selected build outputs | The chosen build system and toolchain |
+The executable is unsigned. Compare `Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256` with the [published checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256).
 
-**An unsigned ZIP is not an IPA and cannot be installed on an iPhone or iPad.** Signed export must succeed; the app does not substitute an unsigned package when signing fails. It does not upload to App Store Connect, install on physical devices, or notarize macOS apps.
+**On the Mac:**
 
-For macOS, select ARM64 or Intel and a minimum OS version. iOS **packaging** targets **ARM64 devices**, not the simulator or Mac Catalyst; leave the minimum iOS version empty to use the project setting. A deployment target cannot make incompatible dependencies work on older systems.
-
-## Prepare the Mac
-
-1. Enable **System Settings → General → Sharing → Remote Login** for the build account.
-2. Install full **Xcode**, launch it once, accept the license, and finish installing the required platform components. Select Xcode as the developer directory, not Command Line Tools.
-3. Install **Node.js 24** and provide a noninteractive `activate.zsh` that puts it on `PATH`. Xcode-only builds do **not** require CMake, Ninja, Cargo, or Zig.
-4. For signed iOS export, configure the project's team and signing on the Mac first. Use an `ExportOptions.plist` appropriate to that Xcode version and distribution method.
-
-Check Xcode on the Mac:
+1. Enable Remote Login under **System Settings > General > Sharing** for the build account.
+2. Install Xcode, open it once and finish setup. Install the SDKs and simulator runtimes your project needs. Make your project's scheme shared.
+3. Install Node.js 24. The embedded build worker runs in Node on the Mac. CMake, Cargo and Ninja are optional for Xcode projects.
+4. Provide a noninteractive activation script. The default location is `~/DevKit/activate.zsh`. For example, if your tools are already installed, the file might contain:
 
 ```zsh
-xcode-select -p
-xcodebuild -version
-xcodebuild -showsdks
-```
-
-Public defaults are `127.0.0.1:2222`, user `builder`, and DevKit directory `DevKit` relative to the Mac user's home. Change them to your actual address and account. A physical Mac usually uses its own hostname/IP and port 22.
-
-This optional example creates an activation file **only if it does not already exist**. It does not install tools:
-
-```zsh
-mkdir -p "$HOME/DevKit"
-if [[ ! -e "$HOME/DevKit/activate.zsh" && ! -L "$HOME/DevKit/activate.zsh" ]]; then
-  cat > "$HOME/DevKit/activate.zsh" <<'ZSH'
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"
-ZSH
-fi
-/bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null; node --version; xcrun --find xcodebuild'
+export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
 ```
 
-Every SSH job sources this file with `/bin/zsh -f`. Do not put prompts, interactive shells, or installers in it. Existing shell startup files and global developer settings are not rewritten.
-
-## Build and package
-
-1. Run `VCMacRemoteBuilder.exe`, enter the connection settings, and click **检查连接** (Check connection). Compare a new host's fingerprint before accepting it. Password entry belongs to OpenSSH; the app does not store passwords.
-2. Choose the **folder containing your project**, then **上传清单** (Preview files). In settings, specify a relative `.xcworkspace` or `.xcodeproj` path if discovery is ambiguous.
-3. Select a shared **Scheme**, or leave it empty for automatic selection. Choose the output mode, configuration, and platform settings. For signed IPA, set the relative export-plist path; its default is `ExportOptions.plist`.
-4. Click **构建并打包** (Build and package). Logs stream to the window. After success, open the result folder for the returned archive, extracted files, and report.
-
-**载入示例** loads **BuildCheck**, a real Xcode project with a shared `BuildCheck` scheme and an Objective-C++/C++20 app. It selects `macapp` / Release. Switch to `ioscheck` to check its unsigned device build. The sample does not supply a signing team or distribution credentials for IPA export.
-
-CMake, Cargo, and standalone Ninja remain available. Their **Auto** mode checks `CMakeLists.txt`, `Cargo.toml`, then `build.ninja`; it does not select Xcode projects. For Rust macOS targets, activate the Mac environment and install the required standard libraries:
+Check it from the Mac terminal:
 
 ```zsh
-rustup target add aarch64-apple-darwin
-rustup target add x86_64-apple-darwin
+/bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null && node --version && xcodebuild -version && xcodebuild -showsdks'
 ```
 
-## Preview, source debugging, and runtime logs
+The desktop interface is currently in Simplified Chinese. The instructions below describe controls by position and function. In the upper-right settings panel, enter the host, port, username and DevKit directory. The defaults are `127.0.0.1`, `2222`, `builder` and `DevKit`. The directory is relative to the Mac account's home. For a physical Mac the SSH port is usually 22.
 
-The three runtime actions are separate from packaging and are available for the Xcode modes:
+Use the connection check next to settings. On first connection, compare the host fingerprint with the Mac before accepting it. Type your password only in the OpenSSH prompt. For key-only mode, configure your SSH key or agent first. The app does not save your password.
 
-| Action | What it does |
-|---|---|
-| **预览** — Preview | Builds a separate Debug app and launches it on the Mac desktop or in iOS Simulator. |
-| **调试** — Debug | Starts an LLDB session; stopped events populate the source location, locals, and stack in **调试现场**. |
-| **运行日志** — Runtime logs | Runs the Debug app and streams its output for a bounded observation session, without starting an interactive debugger. |
+## Try the example
 
-For both `ios` and `ioscheck`, these actions use **iOS Simulator, never a connected iPhone or iPad**. The worker creates or reuses an app-managed simulator; install a compatible iOS Simulator runtime in Xcode first. Simulator builds are distinct from the device app/IPA used for packaging.
+Use the sample link at the top of the left panel to load **BuildCheck**, a small native Xcode app written in Objective-C++. The sample uses the same source for AppKit and UIKit.
 
-Log in to the Mac graphical desktop with the SSH account. Mac preview/debugging needs a runnable host-architecture build; the Debug configuration must include usable symbols. If macOS requests developer-tool authorization, resolve that on the Mac. A failed launch or denied debugger attachment is reported as an error, not a successful preview.
+- **Mac:** Leave the first output type selected. Pick the CPU architecture and minimum macOS version, then press **Ctrl+Shift+B**. Open the results folder from the lower-right corner of the log panel.
+- **Simulator:** Use the green iOS installation button. The first tab is Simulator. Leave launch enabled and start the build. The app appears in Simulator on the Mac, not in a video stream on Windows.
+- **Your own project:** Drop the project folder onto the window. If it contains multiple workspaces or projects, specify the relative `.xcworkspace` or `.xcodeproj` path in settings and enter a shared scheme. Review the upload list before building.
 
-Open **调试现场** before starting to optionally enter a source path relative to the project root and a line number, for example `BuildCheck.mm` and `33`. During a stop, inspect the returned source, current position, locals, and stack; use **继续**, **单步跳过**, **单步进入**, **跳出**, **暂停**, or **设断点**. Missing source or optimized-out variables can limit what LLDB reports. The UI does not accept arbitrary LLDB commands or expressions.
+## Install on iOS
 
-**Try it:** load the example and set the file and line above. Start debugging, then press **F5** at main. After line 33 is hit, use **F10** (step over), **F11** (step into) and **Shift+F11** (step out). Click a line number to populate the breakpoint controls, then confirm with **设断点**. Sessions are bounded: 5 minutes for debugging, 60 seconds for logs and 12 seconds of startup output for preview. Objective-C method frames show source and stack only to avoid an Xcode 26 LLDB object-inspection issue.
+### Simulator (default)
 
-**停止** asks the debugger to end cleanly. If it remains unresponsive, **强制取消** becomes available after five seconds and closes the current SSH task. Debugging does not publish a new distributable archive or replace the last successful package. To make a DMG or signed IPA, finish the runtime session and use **构建并打包**.
+Log in to the Mac desktop with the same account you use for SSH. The app creates or reuses a dedicated simulator for the project. It prefers an iPhone 17 when creating a device if a compatible runtime and device type are available. It does not reset your personal simulators.
 
-## Sync, results, and VS Code
+The worker builds for the simulator SDK, installs the bundle, then compares the installed bundle identifier, platform and executable hash with the build. Launch is optional. Reinstalling can replace a build with the same bundle identifier.
 
-Only build **trusted projects**: Xcode build phases and other build scripts execute under the Mac account. The separate build directory is not a security sandbox. Preview first; exclusions are not a complete secret scanner.
+### Physical iPhone or iPad
 
-Sync sends changed files in full, preserves unchanged timestamps, and removes deleted source files from the dedicated mirror. It is not a watcher or block-delta transfer. Add UTF-8 `.macbuildignore` patterns for exclusions; `.gitignore` is not read and `!` reinclusion is unsupported. Source links/reparse points are rejected; use LF for shell scripts.
+The **Mac must see the device in Xcode**. Connecting a phone to Windows does not by itself make the phone available to a macOS VM. Pair and trust the device in Xcode, enable Developer Mode on the device and configure development signing on the Mac. A network connection must already be paired.
 
-Settings and workspace snapshots stay at `%LOCALAPPDATA%\WinMacBuild\Desktop` **for compatibility with earlier releases**. Default results are under its `Results` directory. Remote caches stay at `~/Library/Caches/WinMacBuild-v1`. Failed builds or transfers do not replace the last successful result. The tar archive preserves macOS links and permissions; Windows extraction skips links.
+1. Open iOS installation and select the second tab. Refresh the device list and choose one available device. The app never selects a phone automatically.
+2. Leave the team and bundle identifiers blank to use the project's settings. For BuildCheck, provide your own team and unique bundle identifier. The sample has no signing credentials.
+3. Start the signed Debug build. Updating provisioning profiles and registering the selected device with Apple are **off by default**. Enable that option only if you want Xcode to make those changes.
+4. Review the device, application, bundle identifier and signing team. Confirm to install, or cancel before the device is modified. An existing app with the same identifier may be replaced.
 
-**用 VS Code 打开** creates a separate workspace with a settings snapshot and **Ctrl+Shift+B** task. It does not replace the project's `.vscode`. Reopen it from the app after changing settings or moving the EXE. After upgrading, review saved modes: an older Auto setting does not silently become Xcode mode.
+The worker checks the signature, profile, certificate, device eligibility and minimum OS, then rechecks the selected device. It reports installation and launch separately. Development installation does not require an IPA or an `ExportOptions.plist`.
+
+For distribution, select **Signed iOS app** instead and supply a project-relative `ExportOptions.plist` with a local export destination. Export does not upload to App Store Connect. An export failure never produces an unsigned package disguised as an IPA. macOS disk images are not automatically notarized.
+
+## Preview and debug
+
+Preview, debugging and runtime logs use independent Debug builds. In iOS modes, these controls use **Simulator**, not a physical phone. The Mac desktop must be logged in. Give the app debug symbols and resolve developer-tool authorization prompts on the Mac.
+
+For a first debugging session, load BuildCheck, open the debugger tab on the right and set a breakpoint in `BuildCheck.mm` at line `33`. Start debugging and press **F5** at `main` to continue to the breakpoint.
+
+| Shortcut | Action |
+| --- | --- |
+| F5 | Continue |
+| F10 | Step over |
+| F11 | Step into |
+| Shift+F11 | Step out |
+
+Click a source line number to fill the breakpoint fields. The debugger displays source, locals and the call stack at each stop. Objective-C method frames omit object inspection to avoid a crash in Xcode 26's LLDB. There is no arbitrary debugger command prompt.
+
+Preview captures the first 12 seconds of output. Runtime logs run for up to 60 seconds. Debug sessions last up to five minutes. Stop the session normally first. If it stops responding, the force-cancel option appears after five seconds and closes SSH. Check the Mac if the application exit was not confirmed.
+
+## Source sync and results
+
+Only build projects you trust. Build phases and scripts run as the Mac account, not in a security sandbox.
+
+The worker uploads changed files before each build, preserves unchanged timestamps and mirrors deletions into its dedicated source copy. There is no background watcher. Mac-side edits are not synced back. The client skips common build and credential files, but does not read `.gitignore` or identify every secret. Review the file list. Add exclusions in a UTF-8 `.macbuildignore`, one glob per line. Re-inclusion with `!` is unsupported.
+
+- Windows settings, workspaces and default results: `%LOCALAPPDATA%\WinMacBuild\Desktop`. The original folder name is retained for upgrades.
+- Mac cache: `~/Library/Caches/WinMacBuild-v1`. Build caches are separated by project and target.
+- A successful package includes a report and a SHA-256-checked archive. Keep the archive to preserve Mac permissions and links. A failed job does not replace the last successful result.
+- The VS Code button creates a separate workspace with a **Ctrl+Shift+B** task. Reopen it from the app after changing the settings or moving the executable.
+
+## Other build systems
+
+Automatic detection looks for `CMakeLists.txt`, `Cargo.toml`, then `build.ninja` at the project root. CMake uses Ninja. The worker prefers Zig when available and otherwise uses Apple Clang. Standalone Ninja rules must honor the compiler and target settings. For Cargo, install the required target on the Mac with `rustup target add aarch64-apple-darwin` or `rustup target add x86_64-apple-darwin`.
+
+The desktop client checks recognized Mach-O files for architecture, platform and minimum deployment version. Checking a binary header does not prove every dependency will work on the oldest supported OS.
 
 ## Build from source
 
-Use Windows x64, the Rust MSVC toolchain, and Visual Studio C++ Build Tools. The icon is embedded at build time.
+Use a Visual Studio Developer PowerShell with the Rust MSVC toolchain, Visual C++ Build Tools and Windows SDK. The local integration tests also need Node.js, CMake, Ninja and tar.
 
 ```powershell
+cargo test --release --locked
 cargo build --release --locked
 ```
 
-Output: `target\release\VCMacRemoteBuilder.exe`. For tests, use **Developer PowerShell for Visual Studio** with Node.js, CMake, Ninja, Cargo, and `tar` on `PATH`:
-
-```powershell
-cargo test --release --locked -- --nocapture
-```
-
-Local tests cover protocol and artifact checks; they do not prove a specific Mac SDK, signing identity, or distribution configuration works. Test those on your Mac before distributing an app.
+The result is `target\release\VCMacRemoteBuilder.exe`. Windows tests use a local worker transport. The separate macOS workflow tests Xcode packaging and LLDB. A physical-device test requires your own paired hardware and signing configuration.
 
 ## License
 
-[GNU GPL v3](LICENSE), `GPL-3.0-only`.
+[GNU GPL v3](LICENSE) (`GPL-3.0-only`).

@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-在 Windows 写代码，让 Mac 完成应用构建和打包。**VC 代表 V.Chord.Yu。** 客户端用 Rust 编写，只需一个 EXE：选择项目、查看日志，成功后取回应用包。
+在 Windows 写代码，让 Mac 完成应用构建和打包。**VC 代表 V.Chord.Yu。** 客户端用 Rust 编写，只需一个 EXE：选择项目、查看日志，成功后取回应用包；也可直接构建并安装到 iOS 模拟器，或在确认后安装到已配对真机。
 
 ## Windows 上的 macOS 虚拟机，推荐 [Reims-Go](https://github.com/Nwflower/Reims-Go)
 
@@ -12,11 +12,11 @@
 
 感谢 **Nwflower 和 Reims-Go 的贡献者们**。如果它也帮你省了事，欢迎去 [Reims-Go 仓库点个 Star](https://github.com/Nwflower/Reims-Go)。
 
-v1.2 中，我们在 Reims-Go 的 Intel 客户机上用 Xcode 26.6 实测了 BuildCheck：ARM64 和 Intel 的 DMG 均通过校验，Intel 桌面预览可见，iPhoneOS ARM64 未签名包已回传。没有验证示例的真机签名或安装；这些打包结果不代表 v1.3 的 LLDB 流程已通过同样验证。
+v1.2 中，我们在 Reims-Go 的 Intel 客户机上用 Xcode 26.6 实测了 BuildCheck：ARM64 和 Intel 的 DMG 均通过校验，Intel 桌面预览可见，iPhoneOS ARM64 未签名包已回传。这些结果不包含真机签名或安装验证。
 
 ## 下载
 
-**[下载 VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.3.0 发布页](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.3.0)
+**[下载 VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.4.0 发布页](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.4.0)
 
 发布版是**未签名的 Windows x64 程序**。请从本仓库下载、核对校验值，再自行判断是否信任该程序。校验值可以核对下载内容，不等同于代码签名证书。
 
@@ -35,7 +35,7 @@ Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256
 | **iOS 编译检查**（`ioscheck`） | 未签名的 iPhoneOS `.app` 与 `-unsigned.zip` | 完整 Xcode、iPhoneOS SDK；用于验证编译 |
 | **CMake / Cargo / Ninja** | 可执行文件、库或指定的构建输出 | 所选构建系统及项目工具链 |
 
-**未签名 ZIP 不是 IPA，不能安装到 iPhone 或 iPad。** 签名导出失败就会报错，不会拿未签名包冒充 IPA。程序不上传 App Store Connect、不安装到真机，也不执行 macOS 公证。
+**未签名 ZIP 不是 IPA，不能安装到 iPhone 或 iPad。** 签名导出失败就会报错，不会拿未签名包冒充 IPA。IPA 导出不会自动安装到设备。程序不上传 App Store Connect，也不执行 macOS 公证；需要安装时，请使用独立的「安装到 iOS」入口。
 
 macOS 模式可选择 ARM64、Intel 和最低系统版本。iOS **打包模式**固定构建 **ARM64 真机**版本，不是模拟器或 Mac Catalyst；最低 iOS 版本留空时沿用项目设置。设置部署版本并不能让不兼容的依赖自动支持旧系统。
 
@@ -86,6 +86,40 @@ rustup target add aarch64-apple-darwin
 rustup target add x86_64-apple-darwin
 ```
 
+## 安装到 iOS：默认模拟器，真机需确认
+
+选择 Xcode 项目后，点击左侧 **「安装到 iOS」**。这与「构建并打包」分开，不需要先导出、搬运或手动选择 IPA/ZIP。
+
+### iOS 模拟器（默认）
+
+1. 保持「iOS 模拟器」选项，按需勾选「安装后尝试启动应用」。
+2. 点击「构建并安装到模拟器」。程序用独立的 **Simulator Debug** 配置构建，在 Mac 上创建或复用自己管理的 iPhone 模拟器，然后安装。
+3. 查看主窗口的日志与结果。安装成功但启动失败会分别提示，不会把启动错误说成安装失败。
+
+Mac 需要已经安装兼容的 iOS Simulator runtime。此流程不需要 Team、真机信任或开发签名，不使用打包模式生成的未签名 iPhoneOS ZIP，也不会连接真实 iPhone。相同 Bundle ID 的应用会在专用模拟器中被替换，可能覆盖应用内的更改。
+
+### iPhone / iPad 真机（可选）
+
+这是由 **Mac 上的 Xcode 工具链**执行的开发安装，不是 Windows 直接给手机装包，也不绕过签名。当前没有已验证的真机安装测试结果。
+
+以 iPhone 17 为例，先在 Mac 完成准备：
+
+- 让兼容当前设备系统的 Xcode 在「Devices and Simulators」中识别手机；完成 USB 或网络配对，并在手机上确认信任。
+- 在设备上开启开发者模式，按系统要求完成重启和确认。
+- 在 Mac 上配置项目的开发团队、证书和匹配的 provisioning profile，确保该团队允许为这台设备构建。
+
+**手机插在 Windows USB 上，不代表 Reims-Go 中的 Mac 已经能访问它。** 需要可用的设备传递方案，或先在 Mac 的 Xcode 中完成网络配对；以 Xcode 实际能否看到设备为准。程序不会自动配置 USB 传递或替你完成信任。
+
+准备好后：
+
+1. 切到「iPhone / iPad 真机」，点「刷新设备」。这一步只读取 Mac 可见的设备，不上传源码、不安装；再手动选择一台可用设备，程序不会自动选中。
+2. Team ID 和 Bundle ID 都可留空沿用项目。需要覆盖时，Team ID 填 10 位大写字母或数字，Bundle ID 填自己的唯一标识。BuildCheck 示例不附带可用的团队或个人标识。
+3. 默认不勾选「允许 Xcode 更新签名资料并向 Apple 注册这台设备」。只有你明确同意更新 provisioning 资料和注册所选设备时才勾选；可能需要 Mac 已有的开发者账户与网络访问。
+4. 点击「构建签名 Debug 应用」。程序先编译、核对签名，再显示实际应用标识、Team 和设备，**此时尚未安装**。
+5. 核对后点击「确认安装」。相同 Bundle ID 的旧应用可能被替换，应用内更改可能被覆盖；点「不安装」、关闭确认窗口或按 Esc 都会拒绝本次安装。
+
+该入口只安装从当前项目和 Scheme 构建的签名 Debug 应用，**不接收外部 IPA/ZIP，也不会安装未签名包**。签名或配置不满足时直接报错，不退化为其他安装方式。密码仍只交给系统 OpenSSH；程序不保存密码。安装结果与可选的启动结果分开显示，也不会自动重试安装。
+
 ## 预览、源码调试和运行日志
 
 Xcode 模式提供三个独立入口，与应用打包分开：
@@ -104,7 +138,7 @@ Xcode 模式提供三个独立入口，与应用打包分开：
 
 **快速上手**：载入示例，在「调试现场」填入上面的文件和行号，点击「调试」。停在 main 后按 **F5** 继续，命中第 33 行后试试 **F10**（单步跳过）、**F11**（单步进入）和 **Shift+F11**（跳出）。点击源码行号可填入断点栏，再点「设断点」确认。调试会话最长 5 分钟，运行日志最长 60 秒，预览显示前 12 秒的启动输出。为兼容 Xcode 26，Objective-C 方法帧只显示源码和调用栈，不自动展开对象。
 
-「停止」先请求正常结束调试；五秒后仍无响应，会出现「强制取消」，用于关闭当前 SSH 任务。调试不会发布新的分发归档，也不替换上次成功的应用包。要制作 DMG 或签名 IPA，请结束运行会话后使用「构建并打包」。
+「停止」先请求正常结束调试；五秒后仍无响应，会出现「强制取消」，用于关闭当前 SSH 任务。命中断点、看到源码或变量不代表整个会话已完整结束；停止后仍要查看退出与清理结果。若日志提示应用退出未确认，请在 Mac 或模拟器中检查本次残留进程。调试不会发布新的分发归档，也不替换上次成功的应用包。要制作 DMG 或签名 IPA，请结束运行会话后使用「构建并打包」。
 
 ## 同步、产物与 VS Code
 

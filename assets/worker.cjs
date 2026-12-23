@@ -14,6 +14,34 @@ function write(fd, data) {
 }
 const log = s => write(2, s);
 const msg = o => write(1, 'MB1 ' + JSON.stringify(o) + '\n');
+// Only an explicit, one-shot decision for this exact signed build can proceed.
+async function vcConfirmInstall(data) {
+  const request = crypto.randomUUID();
+  msg({type:'device',data:{...data,request}});
+  return await new Promise(resolve => {
+    const input=process.stdin;
+    let buffer='',settled=false;
+    const done=accepted=>{
+      if(settled)return;
+      settled=true;clearTimeout(timer);input.pause();
+      input.off('data',read);input.off('end',cancel);input.off('error',cancel);
+      if(typeof input.unref==='function')input.unref();
+      resolve(accepted);
+    };
+    const cancel=()=>done(false);
+    const timer=setTimeout(cancel,180000);
+    const read=data=>{
+      buffer+=data;
+      if(buffer.length>1024)return cancel();
+      if(!buffer.includes('\n'))return;
+      try{
+        const answer=JSON.parse(buffer.trim());
+        done(answer.op==='installDecision' && answer.request===request && answer.allow===true);
+      }catch{cancel();}
+    };
+    input.setEncoding('utf8');input.on('data',read);input.once('end',cancel);input.once('error',cancel);input.resume();
+  });
+}
 function read(b, n) {
   for (let i=0; i<n;) {
     const r=fs.readSync(0, b, i, n-i, null);
@@ -108,10 +136,20 @@ function acquire(root) {
 async function main() {
   process.umask(0o077);
   const o=readRequest();
+  if (o.action==='devices') {
+    const devices=await vcDevices();
+    msg({type:'device',data:{event:'devices',devices}});
+    msg({type:'sessionEnd',action:o.action,kind:o.kind}); return;
+  }
   if (!/^p-[a-f0-9]{20}$/.test(o.id) || !['cmake','ninja','cargo','macapp','ios','ioscheck'].includes(o.kind) ||
-      !['Debug','Release'].includes(o.profile) || !['build','sync','retire','preview','debug','logs'].includes(o.action)) fail('Bad request');
-  const interactive=['preview','debug','logs'].includes(o.action);
+      !['Debug','Release'].includes(o.profile) || !['build','sync','retire','preview','debug','logs','siminstall','deploy'].includes(o.action)) fail('Bad request');
+  const interactive=['preview','debug','logs','siminstall','deploy'].includes(o.action);
   if(interactive && (!['macapp','ios','ioscheck'].includes(o.kind)||o.profile!=='Debug')) fail('Invalid debug mode');
+  if(o.action==='siminstall' && (o.kind!=='ioscheck'||!o.device||typeof o.device.launch!=='boolean'||Object.keys(o.device).length!==1))fail('模拟器安装参数无效');
+  if(o.action==='deploy') {
+    if(o.kind!=='ios')fail('真机部署需要选择 iOS 项目');
+    dvRequest(o.device);
+  }
   const library=directory(join(os.homedir(),'Library'));
   const cache=directory(join(library,'Caches'));
   const base=directory(join(cache,'WinMacBuild-v1'));
@@ -141,7 +179,7 @@ async function main() {
     if(mobile && o.iosMin) abVersion(o.iosMin,'最低 iOS 版本');
     const spec=mobile?{tag:'arm64-iOS'+(o.iosMin||'project'),arch:'arm64',minOS:o.iosMin||''}:targetSpec(o.targetArch,o.minOS);
     const identity=apple?'-'+crypto.createHash('sha256').update(JSON.stringify([o.projectFile,o.scheme])).digest('hex').slice(0,12):'';
-    const key=interactive?(mobile?'simulator':'desktop')+'-Debug-'+process.arch+identity:o.kind+'-'+o.profile+'-'+spec.tag+identity;
+    const key=interactive?(o.action==='deploy'?'ios-device':mobile?'simulator':'desktop')+'-Debug-'+process.arch+identity:o.kind+'-'+o.profile+'-'+spec.tag+identity;
     const build=fs.realpathSync(directory(join(root,key)));
     const targetFlags=!apple&&process.platform==='darwin'?prepareMacTarget({spec,kind:o.kind,root,log}):undefined;
     const outputs=apple?await runApple({...o,source,build,log}):await runBuild({...o,source,build,log,targetFlags});

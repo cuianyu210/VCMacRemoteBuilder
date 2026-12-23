@@ -190,6 +190,7 @@ fn launch() -> Result<()> {
         .context("启动界面失败，请确认系统已安装 Microsoft Edge WebView2")?;
     let mut active: Option<Arc<AtomicBool>> = None;
     let mut commands: Option<std::sync::mpsc::SyncSender<Value>> = None;
+    let mut pending_install = false;
     let mut latest: Option<PathBuf> = None;
     let mut closing = false;
     if test {
@@ -207,9 +208,12 @@ fn launch() -> Result<()> {
             Event::WindowEvent{event:WindowEvent::CloseRequested,..}=>{
                 if let Some(flag)=&active{closing=true;flag.store(true,Ordering::Relaxed);}else{*flow=ControlFlow::Exit;}
             }
-            Event::UserEvent(Ui::Show(v))=>send(v),
+            Event::UserEvent(Ui::Show(v))=>{
+                if v["op"]=="deviceEvent" && v["data"]["event"]=="ready" {pending_install=true;}
+                send(v)
+            }
             Event::UserEvent(Ui::Finished(v))=>{
-                active=None;commands=None;
+                active=None;commands=None;pending_install=false;
                 if let Some(path)=v["dir"].as_str(){latest=Some(PathBuf::from(path));}
                 send(v);
                 if closing{*flow=ControlFlow::Exit;}
@@ -226,6 +230,14 @@ fn launch() -> Result<()> {
                             else {*flow=ControlFlow::ExitWithCode(6);}
                         }
                         "cancel"=>if let Some(f)=&active {f.store(true,Ordering::Relaxed);},
+                        "installDecision"=>{
+                            if pending_install {
+                                pending_install=false;
+                                if let Some(tx)=&commands {
+                                    let _=tx.try_send(json!({"op":"installDecision","allow":msg["allow"].as_bool()==Some(true)}));
+                                }
+                            }
+                        }
                         "debugCommand"=>{
                             if let Some(tx)=&commands {
                                 match engine::debug_command(&msg["cmd"]) {
@@ -254,17 +266,20 @@ fn launch() -> Result<()> {
                             config=cfg.clone();
                             if op=="save"{send(json!({"op":"saved"}));return Ok(());}
                             if op=="vscode"{let t=setup::open_vscode(&base,&cfg)?;send(json!({"op":"info","text":t}));return Ok(());}
-                            ensure!(["doctor","build","list","sync","preview","debug","logs"].contains(&action.as_str()),"未知操作");
+                            ensure!(["doctor","build","list","sync","preview","debug","logs","devices","deploy","siminstall"].contains(&action.as_str()),"未知操作");
                             let p=proxy.clone();let p2=proxy.clone();let token=Arc::new(AtomicBool::new(false));active=Some(token.clone());
                             let mut cfg=cfg;
                             let mut live=None;
-                            if matches!(action.as_str(),"preview"|"debug"|"logs") {
+                            if matches!(action.as_str(),"preview"|"debug"|"logs"|"devices"|"deploy"|"siminstall") {
                                 cfg.profile="Debug".into();
+                                let installing=matches!(action.as_str(),"devices"|"deploy"|"siminstall");
+                                if installing {cfg.kind=if action=="deploy"{"ios".into()}else{"ioscheck".into()};}
                                 let(tx,rx)=std::sync::mpsc::sync_channel(24);
                                 commands=Some(tx);
                                 let pe=proxy.clone();
-                                live=Some(engine::Control{rx,event:Box::new(move|data| {
-                                    let _=pe.send_event(Ui::Show(json!({"op":"debugEvent","data":data})));
+                                live=Some(engine::Control{rx,device:msg["device"].clone(),event:Box::new(move|data| {
+                                    let op=if installing{"deviceEvent"}else{"debugEvent"};
+                                    let _=pe.send_event(Ui::Show(json!({"op":op,"data":data})));
                                 })});
                             }
                             let out=setup::results(&base,&cfg);

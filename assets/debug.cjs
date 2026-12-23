@@ -27,6 +27,25 @@ async function vcPrepareSimulator({ build, env, log, run, iosMin }) {
   vcDesktop();
   const listing = vcJson(await run('/usr/bin/xcrun', ['simctl', 'list', '--json'], true), 'simctl');
   const devices = Object.entries(listing.devices || {}).flatMap(([runtime, rows]) => rows.map(d => ({ ...d, runtime })));
+  const version = value => String(value || '').split('.').map(Number);
+  const rank = parts => (parts[0] || 0) * 1e6 + (parts[1] || 0) * 1e3 + (parts[2] || 0);
+  const encoded = parts => (parts[0] || 0) * 65536 + (parts[1] || 0) * 256 + (parts[2] || 0);
+  const minimum = iosMin ? version(iosMin) : [0];
+  const typesFor = runtime => {
+    const declared = runtime.supportedDeviceTypes;
+    const supported = Array.isArray(declared) ? declared.map(d => typeof d === 'string' ? (listing.devicetypes || []).find(t => t.identifier === d) : d).filter(Boolean) : listing.devicetypes || [];
+    const runtimeVersion = encoded(version(runtime.version));
+    const score = device => {
+      const name = String(device.name || '');
+      const generation = Number((name.match(/iPhone\s+(\d+)/) || [])[1] || 0);
+      // Prefer the regular current iPhone, then the matching Pro variants.
+      const current = /^iPhone 17$/.test(name) ? 4e6 : /^iPhone 17 Pro$/.test(name) ? 3e6 : /^iPhone 17 Pro Max$/.test(name) ? 2e6 : 0;
+      return current + generation * 1000 + (/Pro Max/.test(name) ? 3 : /Pro/.test(name) ? 2 : 1);
+    };
+    return supported.filter(d => (d.productFamily === 'iPhone' || /iPhone/.test(d.name || '')) && typeof d.identifier === 'string')
+      .filter(d => (typeof d.minRuntimeVersion !== 'number' || d.minRuntimeVersion <= runtimeVersion) && (typeof d.maxRuntimeVersion !== 'number' || d.maxRuntimeVersion >= runtimeVersion))
+      .sort((a, b) => score(b) - score(a) || String(a.name).localeCompare(String(b.name), 'en', { numeric: true }));
+  };
   const marker = vcPath.join(build, '.vc-owned-simulator.json');
   let device;
   if (vcFs.existsSync(marker)) {
@@ -36,23 +55,19 @@ async function vcPrepareSimulator({ build, env, log, run, iosMin }) {
       throw Error('模拟器所有权标记格式无效。');
     device = devices.find(d => d.udid === saved.udid && d.name === saved.name && d.runtime === saved.runtime && d.isAvailable !== false);
     if (!device) throw Error('本项目专用模拟器已不可用；请在 Xcode 中恢复相应 runtime，或备份并移走 ' + marker + ' 后重试。');
+    const runtime = (listing.runtimes || []).find(r => r.identifier === device.runtime && r.isAvailable !== false && /\.iOS-/.test(r.identifier || ''));
+    if (!runtime || rank(version(runtime.version)) < rank(minimum)) throw Error('已有专用模拟器的 iOS runtime 不满足所选最低版本；没有删除、重置或替换此模拟器。');
   } else {
-    const minimum = iosMin ? iosMin.split('.').map(Number) : [0];
-    const version = s => String(s || '').split('.').map(Number);
-    const rank = v => (v[0] || 0) * 1e6 + (v[1] || 0) * 1e3 + (v[2] || 0);
     const runtimes = (listing.runtimes || []).filter(r => r.isAvailable !== false && /\.iOS-/.test(r.identifier || '') && rank(version(r.version)) >= rank(minimum));
     runtimes.sort((a, b) => rank(version(b.version)) - rank(version(a.version)));
-    const runtime = runtimes[0];
+    const runtime = runtimes.find(r => typesFor(r).length > 0);
     if (!runtime) throw Error('没有可用的 iOS Simulator runtime；请在 Xcode Settings → Components 安装兼容版本。不会改用真机。');
-    const declared = runtime.supportedDeviceTypes;
-    const supported = Array.isArray(declared) ? declared.map(d => typeof d === 'string' ? (listing.devicetypes || []).find(t => t.identifier === d) : d).filter(Boolean) : listing.devicetypes || [];
-    const types = supported.filter(d => d.productFamily === 'iPhone' || /iPhone/.test(d.name || '')).filter(d => typeof d.identifier === 'string');
-    const type = types[types.length - 1];
+    const type = typesFor(runtime)[0];
     if (!type) throw Error('未找到可用于 iOS Simulator 的 iPhone 设备类型。');
     const name = 'VCMacRemoteBuilder-' + vcUuid();
     const id = (await run('/usr/bin/xcrun', ['simctl', 'create', name, type.identifier, runtime.identifier], true)).stdout.trim();
     if (!vcUuidPattern.test(id)) throw Error('simctl create 未返回有效设备 UUID。');
-    const saved = { schema: 1, udid: id, name, runtime: runtime.identifier };
+    const saved = { schema: 1, udid: id, name, runtime: runtime.identifier, deviceTypeIdentifier: type.identifier };
     vcFs.writeFileSync(marker, JSON.stringify(saved) + '\n', { flag: 'wx', mode: 0o600 });
     device = { ...saved, state: 'Shutdown' };
     log('[模拟器] 已创建本项目专用 iPhone，不安装到已有个人模拟器或真机。\n');
@@ -64,7 +79,70 @@ async function vcPrepareSimulator({ build, env, log, run, iosMin }) {
   if (!vcFs.existsSync(simulatorApp)) throw Error('找不到当前 Xcode 的 Simulator.app。');
   await run('/usr/bin/open', ['-a', simulatorApp, '--args', '-CurrentDeviceUDID', device.udid]);
   log('[模拟器] ' + device.name + ' · ' + device.udid + '\n');
-  return { udid: device.udid, name: device.name, arch: process.arch === 'arm64' ? 'arm64' : 'x86_64' };
+  return { udid: device.udid, name: device.name, runtime: device.runtime, owned: true, arch: process.arch === 'arm64' ? 'arm64' : 'x86_64' };
+}
+
+// Install only into the dedicated CoreSimulator device created by this project.
+// A failed optional launch does not undo or misreport a confirmed installation.
+async function vcInstallSimulator({ app, info, sim, env, log, run, device = {} }) {
+  vcDesktop();
+  if (!sim || sim.owned !== true || !vcUuidPattern.test(sim.udid || '') || !/^VCMacRemoteBuilder-[A-Fa-f0-9-]+$/.test(sim.name || ''))
+    throw Error('安装目标必须是本项目创建的专用 iOS Simulator。');
+  if (!device || typeof device !== 'object' || (device.launch !== undefined && typeof device.launch !== 'boolean')) throw Error('模拟器安装选项无效。');
+  const bundle = info && info.CFBundleIdentifier;
+  const executable = info && info.CFBundleExecutable;
+  if (typeof bundle !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/.test(bundle) || typeof executable !== 'string' || !executable || /[\\/\x00-\x1f]/.test(executable) || executable === '.' || executable === '..')
+    throw Error('模拟器应用缺少有效 Bundle Identifier 或可执行文件名称。');
+  const input = vcFs.realpathSync(app);
+  if (!input.endsWith('.app') || !vcFs.statSync(input).isDirectory() || info.CFBundlePackageType !== 'APPL' || !Array.isArray(info.CFBundleSupportedPlatforms) || !info.CFBundleSupportedPlatforms.includes('iPhoneSimulator'))
+    throw Error('安装源必须是已经验证的 iPhoneSimulator .app，不能安装真机 IPA。');
+  const containedExecutable = dir => {
+    const value = vcFs.realpathSync(vcPath.join(dir, executable));
+    const rel = vcPath.relative(dir, value);
+    if (!rel || rel === '..' || rel.startsWith('..' + vcPath.sep) || vcPath.isAbsolute(rel) || !vcFs.statSync(value).isFile()) throw Error('应用可执行文件越出 .app 目录。');
+    return value;
+  };
+  const original = containedExecutable(input);
+  const listing = vcJson(await run('/usr/bin/xcrun', ['simctl', 'list', 'devices', '--json'], true), 'simctl devices');
+  const selected = Object.entries(listing.devices || {}).flatMap(([runtime, rows]) => rows.map(d => ({ ...d, runtime })))
+    .find(d => d.udid === sim.udid && d.name === sim.name && d.isAvailable !== false && d.state === 'Booted' && /\.iOS-/.test(d.runtime));
+  if (!selected || (sim.runtime && selected.runtime !== sim.runtime)) throw Error('所选专用 iOS Simulator 不存在、未启动或 runtime 不匹配。');
+  await run('/usr/bin/xcrun', ['simctl', 'install', sim.udid, input]);
+  const installedRaw = (await run('/usr/bin/xcrun', ['simctl', 'get_app_container', sim.udid, bundle, 'app'], true)).stdout.trim();
+  if (!vcPath.isAbsolute(installedRaw)) throw Error('simctl 未返回已安装应用的绝对路径。');
+  const installed = vcFs.realpathSync(installedRaw);
+  const components = installed.split(vcPath.sep);
+  const devicesAt = components.findIndex((part, i) => part === 'CoreSimulator' && components[i + 1] === 'Devices');
+  if (devicesAt < 0 || String(components[devicesAt + 2]).toLowerCase() !== sim.udid.toLowerCase() || !installed.endsWith('.app') || !vcFs.statSync(installed).isDirectory())
+    throw Error('已安装应用路径不属于所选模拟器，拒绝继续启动。');
+  const installedInfo = vcJson(await run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', vcPath.join(installed, 'Info.plist')], true), '已安装 Info.plist');
+  if (installedInfo.CFBundleIdentifier !== bundle || installedInfo.CFBundleExecutable !== executable || installedInfo.CFBundlePackageType !== 'APPL' || !Array.isArray(installedInfo.CFBundleSupportedPlatforms) || !installedInfo.CFBundleSupportedPlatforms.includes('iPhoneSimulator'))
+    throw Error('安装后的应用标识或平台与构建产物不一致。');
+  const digest = filename => {
+    const fd = vcFs.openSync(filename, 'r');
+    const hash = require('node:crypto').createHash('sha256'), data = Buffer.alloc(256 * 1024);
+    try { for (;;) { const count = vcFs.readSync(fd, data, 0, data.length, null); if (!count) break; hash.update(data.subarray(0, count)); } }
+    finally { vcFs.closeSync(fd); }
+    return hash.digest('hex');
+  };
+  if (digest(original) !== digest(containedExecutable(installed))) throw Error('安装后的可执行文件与本次构建不一致；未确认安装成功。');
+  log('[安装确认] 应用标识、模拟器归属和可执行文件 SHA-256 一致。\n');
+  const result = { event: 'installed', name: sim.name, bundle, launched: false, simulator: true };
+  if (device.launch === true) {
+    try {
+      const output = (await run('/usr/bin/xcrun', ['simctl', 'launch', '--terminate-running-process', sim.udid, bundle], true)).stdout.trim();
+      const escaped = bundle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const match = output.match(new RegExp('(?:^|\\n)' + escaped + ':\\s*(\\d+)\\s*$'));
+      if (!match || Number(match[1]) < 2) throw Error('simctl 没有返回本次启动的有效 PID。');
+      result.launched = true;
+      log('[启动确认] 已启动本次安装的模拟器应用。\n');
+    } catch (error) {
+      result.launchError = error.message;
+      log('[安装成功，启动失败] ' + error.message + '\n');
+    }
+  }
+  msg({ type: 'device', data: result });
+  return [];
 }
 
 function vcBreakpoint(source, file, line) {

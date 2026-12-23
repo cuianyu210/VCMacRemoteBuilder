@@ -762,8 +762,130 @@ fn validate_config(cfg: &crate::Config) -> Result<()> {
 }
 
 pub struct Control {
+    pub device: Value,
     pub rx: std::sync::mpsc::Receiver<Value>,
     pub event: Box<dyn Fn(Value) + Send>,
+}
+fn device_request(action: &str, value: &Value) -> Result<Value> {
+    if action == "devices" {
+        return Ok(Value::Null);
+    }
+    let launch = value["launch"]
+        .as_bool()
+        .context("请选择是否在安装后启动")?;
+    if action == "siminstall" {
+        ensure!(
+            value.as_object().is_some_and(|m| m.len() == 1),
+            "模拟器安装不能接收真机参数"
+        );
+        return Ok(json!({"launch":launch}));
+    }
+    ensure!(action == "deploy", "未知安装方式");
+    let id = value["id"].as_str().context("尚未选择真机")?;
+    ensure!(
+        id.strip_prefix("ios-")
+            .is_some_and(|v| v.len() == 24 && v.bytes().all(|c| c.is_ascii_hexdigit())),
+        "请从列表中选择真机"
+    );
+    let team = value["team"].as_str().unwrap_or("");
+    let bundle = value["bundle"].as_str().unwrap_or("");
+    ensure!(
+        team.is_empty()
+            || (team.len() == 10
+                && team
+                    .bytes()
+                    .all(|c| c.is_ascii_digit() || c.is_ascii_uppercase())),
+        "无效的 Team ID"
+    );
+    ensure!(
+        bundle.is_empty()
+            || (bundle.len() <= 255
+                && bundle.contains('.')
+                && bundle
+                    .split('.')
+                    .all(|c| !c.is_empty()
+                        && c.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))),
+        "无效的 Bundle ID"
+    );
+    let provision = value["provision"]
+        .as_bool()
+        .context("没有提供签名配置选项")?;
+    Ok(json!({"id":id,"team":team,"bundle":bundle,"launch":launch,"provision":provision}))
+}
+
+fn install_protocol<R: BufRead, W: Write>(
+    reader: &mut R,
+    writer: &mut W,
+    action: &str,
+    kind: &str,
+    control: Control,
+    emit: &Emit,
+    cancel: &AtomicBool,
+) -> Result<()> {
+    let mut asked = false;
+    let mut done = false;
+    let mut approved = false;
+    loop {
+        let m = next_msg(reader, emit, cancel)?;
+        if m["type"] == "sessionEnd" {
+            ensure!(
+                done && m["action"] == action && m["kind"] == kind,
+                "未确认设备操作结果，请先核对设备状态再重试"
+            );
+            return Ok(());
+        }
+        ensure!(!done && m["type"] == "device", "收到未预期的设备消息");
+        let mut data = m["data"].clone();
+        match data["event"].as_str() {
+            Some("devices") if action == "devices" && data["devices"].is_array() => {
+                (control.event)(data);
+                done = true;
+            }
+            Some("ready") if action == "deploy" && !asked => {
+                let nonce = data["request"].as_str().context("确认请求缺失")?.to_owned();
+                ensure!(
+                    nonce.len() == 36
+                        && nonce.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+                        && data["bundle"].is_string()
+                        && data["team"].is_string(),
+                    "无效签名确认请求"
+                );
+                asked = true;
+                data.as_object_mut().unwrap().remove("request");
+                (control.event)(data);
+                let since = std::time::Instant::now();
+                while since.elapsed() < Duration::from_secs(165) {
+                    cancelled(cancel)?;
+                    match control.rx.recv_timeout(Duration::from_millis(200)) {
+                        Ok(c) => {
+                            approved = c["op"] == "installDecision" && c["allow"] == true;
+                            break;
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                        Err(_) => break,
+                    }
+                }
+                writeln!(
+                    writer,
+                    "{}",
+                    json!({"op":"installDecision","request":nonce,"allow":approved})
+                )?;
+                writer.flush()?;
+            }
+            Some("installed")
+                if (action == "siminstall" && data["simulator"] == true)
+                    || (action == "deploy" && approved && data["simulator"] != true) =>
+            {
+                ensure!(
+                    data["bundle"].is_string() && data["launched"].is_boolean(),
+                    "安装结果缺少标识"
+                );
+                done = true;
+                (control.event)(data);
+            }
+            _ => bail!("设备响应与所选安装方式或确认状态不一致"),
+        }
+    }
 }
 pub fn debug_command(c: &Value) -> Result<Value> {
     let op = c["op"].as_str().context("缺少调试指令")?;
@@ -809,12 +931,24 @@ pub fn run_live(
     control: Option<Control>,
 ) -> Result<Option<PathBuf>> {
     validate_config(cfg)?;
-    if action != "doctor" {
+    if !matches!(action, "doctor" | "devices") {
         validate_target(cfg)?;
     }
     cancelled(&cancel)?;
     ensure!(
-        ["doctor", "list", "sync", "build", "preview", "debug", "logs"].contains(&action),
+        [
+            "doctor",
+            "list",
+            "sync",
+            "build",
+            "preview",
+            "debug",
+            "logs",
+            "devices",
+            "deploy",
+            "siminstall"
+        ]
+        .contains(&action),
         "未知操作：{action}"
     );
     fs::create_dir_all(out_dir)?;
@@ -844,7 +978,15 @@ pub fn run_live(
         emit("[完成] SSH 与 DevKit 检查通过\n");
         return Ok(None);
     }
-    let interactive = matches!(action, "preview" | "debug" | "logs");
+    let installing = matches!(action, "devices" | "siminstall" | "deploy");
+    let listing = action == "devices";
+    let interactive = installing || matches!(action, "preview" | "debug" | "logs");
+    let device = if installing {
+        let ctl = control.as_ref().context("安装需要在应用界面操作")?;
+        device_request(action, &ctl.device)?
+    } else {
+        Value::Null
+    };
     if interactive {
         ensure!(
             matches!(cfg.kind.as_str(), "macapp" | "ios" | "ioscheck")
@@ -856,7 +998,11 @@ pub fn run_live(
             debug_command(&json!({"op":"break","file":cfg.break_file,"line":cfg.break_line}))?;
         }
     }
-    let project = resolve_project(cfg, out_dir)?;
+    let project = if listing {
+        PathBuf::new()
+    } else {
+        resolve_project(cfg, out_dir)?
+    };
     let kind = kind_for(cfg, &project, action == "build")?;
     let mobile = matches!(kind.as_str(), "ios" | "ioscheck");
     let platform = if mobile { "iOS" } else { "macOS" };
@@ -868,7 +1014,11 @@ pub fn run_live(
         min_os.as_str()
     };
     let target = format!("{arch}-{platform}{version}");
-    if interactive {
+    if listing {
+        emit("[设备] 从 Mac 的 Xcode 读取配对设备，不上传项目。\n");
+    } else if action == "deploy" {
+        emit("[目标] iOS 真机 · 开发签名 Debug 构建，安装前需要确认。\n");
+    } else if interactive {
         emit(if mobile {
             "[目标] Mac 上的专用 iOS 模拟器 · Debug\n"
         } else {
@@ -877,13 +1027,23 @@ pub fn run_live(
     } else {
         emit(&format!("[目标] {arch} · 最低 {platform} {version}\n"));
     }
-    let id = project_id(&project);
-    emit(&format!(
-        "[项目] {}\n[模式] {kind} / {}\n",
-        project.display(),
-        cfg.profile
-    ));
-    let files = scan(&project, &cancel)?;
+    let id = if listing {
+        "devices".to_owned()
+    } else {
+        project_id(&project)
+    };
+    if !listing {
+        emit(&format!(
+            "[项目] {}\n[模式] {kind} / {}\n",
+            project.display(),
+            cfg.profile
+        ));
+    }
+    let files = if listing {
+        Vec::new()
+    } else {
+        scan(&project, &cancel)?
+    };
     if action == "list" {
         for file in &files {
             emit(&format!("{:>10}  {}\n", file.size, file.name));
@@ -899,7 +1059,7 @@ pub fn run_live(
         "scheme":cfg.scheme,"projectFile":cfg.project_file,"exportPlist":cfg.export_plist,
         "breakFile":if action=="debug"{cfg.break_file.replace('\\',"/")}else{String::new()},
         "breakLine":if action=="debug"{cfg.break_line}else{0},
-        "action": action, "artifacts": cfg.artifacts, "files": files });
+        "action": action, "device":device, "artifacts": cfg.artifacts, "files": files });
     let data = serde_json::to_vec(&request)?;
     ensure!(
         data.len() <= MAX_MANIFEST,
@@ -912,6 +1072,8 @@ pub fn run_live(
     let worker = [
         b"'use strict';\n".as_slice(),
         python.as_bytes(),
+        include_bytes!("../assets/device.cjs"),
+        b"\n",
         include_bytes!("../assets/debug.cjs"),
         b"\n",
         include_bytes!("../assets/target.cjs"),
@@ -951,6 +1113,20 @@ pub fn run_live(
         stdin.write_all(&(data.len() as u32).to_be_bytes())?;
         stdin.write_all(&data)?;
         stdin.flush()?;
+        if listing {
+            install_protocol(
+                &mut stdout,
+                &mut stdin,
+                action,
+                &kind,
+                control.context("设备通道未开启")?,
+                &emit,
+                &cancel,
+            )?;
+            drop(stdin);
+            verify_end(&mut stdout, &process, &cancel)?;
+            return Ok(None);
+        }
         let response = next_msg(&mut stdout, &emit, &cancel)?;
         ensure!(response["type"] == "need", "远程未请求文件清单");
         let raw = response["need"].as_array().context("无效文件请求")?;
@@ -979,7 +1155,21 @@ pub fn run_live(
             upload(&files[i], &mut stdin, &cancel)?;
         }
         stdin.flush()?;
-        if let Some(Control { rx, event }) = control {
+        if installing {
+            install_protocol(
+                &mut stdout,
+                &mut stdin,
+                action,
+                &kind,
+                control.context("部署通道未开启")?,
+                &emit,
+                &cancel,
+            )?;
+            drop(stdin);
+            verify_end(&mut stdout, &process, &cancel)?;
+            return Ok(None);
+        }
+        if let Some(Control { rx, event, .. }) = control {
             let flag = cancel.clone();
             // Continue receiving while the Mac is stopped at a breakpoint.
             thread::spawn(move || {
@@ -1115,6 +1305,59 @@ pub fn run_live(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn deployment_requires_a_selected_destination() {
+        assert!(device_request("deploy", &json!({"launch":true})).is_err());
+        assert!(device_request("siminstall", &json!({"launch":false,"provision":true})).is_err());
+        assert!(device_request("siminstall", &json!({"launch":true})).is_ok());
+        assert!(device_request(
+            "deploy",
+            &json!({"id":"ios-aaaaaaaaaaaaaaaaaaaaaaaa","launch":false,"provision":false})
+        )
+        .is_ok());
+        assert!(device_request("deploy",&json!({"id":"ios-aaaaaaaaaaaaaaaaaaaaaaaa","launch":false,"team":"bad","provision":false})).is_err());
+    }
+    #[test]
+    fn device_confirmation_is_scoped_to_the_install() {
+        let cancel = AtomicBool::new(false);
+        let log: Emit = Arc::new(|_| {});
+        let ready = json!({"type":"device","data":{"event":"ready","request":"12345678-1234-1234-1234-123456789012","team":"TEAM123456","bundle":"org.example.BuildCheck"}});
+        let installed = json!({"type":"device","data":{"event":"installed","launched":false,"bundle":"org.example.BuildCheck"}});
+        let end = json!({"type":"sessionEnd","action":"deploy","kind":"ios"});
+        for (allow, ask) in [(true, true), (true, false), (false, true)] {
+            let mut stream = Vec::new();
+            if ask {
+                writeln!(stream, "MB1 {ready}").unwrap();
+            }
+            writeln!(stream, "MB1 {installed}\nMB1 {end}").unwrap();
+            let (tx, rx) = std::sync::mpsc::channel();
+            tx.send(json!({"op":"installDecision","allow":allow}))
+                .unwrap();
+            let ctl = Control {
+                device: Value::Null,
+                rx,
+                event: Box::new(|_| {}),
+            };
+            let mut writes = Vec::new();
+            let r = install_protocol(
+                &mut stream.as_slice(),
+                &mut writes,
+                "deploy",
+                "ios",
+                ctl,
+                &log,
+                &cancel,
+            );
+            assert_eq!(r.is_ok(), allow && ask);
+            if ask {
+                let sent: Value = serde_json::from_slice(&writes).unwrap();
+                assert_eq!(sent["allow"], allow);
+                assert_eq!(sent["request"], ready["data"]["request"]);
+            } else {
+                assert!(writes.is_empty());
+            }
+        }
+    }
     #[test]
     fn debugger_commands_are_structured() {
         assert_eq!(

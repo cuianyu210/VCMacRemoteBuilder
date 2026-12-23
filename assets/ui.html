@@ -114,6 +114,7 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 @media(max-height:600px){.left{gap:7px}#pick{height:60px}#pick svg{display:none}#build{height:36px}#minos,#arch,#kind{height:31px}#vscode{height:24px}}
 @media(max-width:900px){.identity .brand{font-size:17px}.credit{font-size:10px}.server{max-width:185px}#hostline{max-width:155px}}
 .runtime-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:9px}.runtime-actions button{height:34px;font-size:12px;padding:0 6px;gap:5px;background:#eef4ff;border-color:#dbe7ff;color:#1958cf}.runtime-actions button:hover{background:#dbe8ff}
+.runtime-actions #installDevice{grid-column:1/-1;background:#edf8f4;border-color:#c5e4d6;color:#1a7155;justify-content:space-between;padding:0 12px}.runtime-actions #installDevice:hover{background:#dff2e9}.device-entry-label{display:flex;align-items:center;gap:6px}.device-entry-detail{font-size:11px;font-weight:400;color:#507c6e}
 #runtimeHint{font-size:11px;line-height:1.55;color:var(--sub);margin-top:6px}
 .bar .panel-tab{height:36px;color:#96accf;font-size:13px;font-weight:550;border-radius:7px;padding:0 9px}.bar .panel-tab[aria-selected=true]{background:#263957;color:#ecf4ff}
 #debugView{flex:1;min-height:0;display:flex;flex-direction:column;padding:11px 13px;gap:9px;color:#c5d4ec}
@@ -124,6 +125,9 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 .inspect{border:1px solid #2b3f5a;border-radius:8px;overflow:hidden;min-height:0;display:flex;flex-direction:column;background:#101a2b}.inspect-title{padding:7px 10px;font-size:11px;letter-spacing:.3px;color:#9fb5d4;background:#1b2b42;border-bottom:1px solid #2b3f5a;flex-shrink:0}.inspect pre{font:12px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;padding:9px 11px;margin:0;min-height:0;flex:1;user-select:text;scrollbar-color:#3c506e transparent;scrollbar-width:thin}
 .source-inspect{flex:1.1;min-height:90px}.debug-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:9px;flex:1;min-height:75px}
 @media(max-width:900px){.bar .panel-tab{font-size:12px;padding:0 6px}.debug-toolbar button{font-size:11px;padding:0 6px}.breakpoint #breakLine{width:59px}}
+#deviceModal{width:min(600px,94vw)}.device-content{padding:22px;display:flex;flex-direction:column;gap:14px}.device-fields{display:flex;flex-direction:column;gap:12px}.device-help{font-size:12px;line-height:1.65;color:var(--sub);background:#f4f7fc;padding:10px 12px;border-radius:8px}.device-help strong{color:#405775;font-weight:600}
+.device-content .smallhint{line-height:1.6;margin-top:6px}.device-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:400;line-height:1.6;color:#455570;margin:0}.device-check input{flex:none;margin-top:2px}.device-status{border-left:3px solid #8fa8c9;padding:8px 10px;background:#f4f7fb;color:#4f6581;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.device-status.good{border-color:#329a78;background:#edf8f3;color:#236e54}.device-status.bad{border-color:#c76464;background:#fff3f1;color:#a14b46}
+#installConfirm{border:1px solid #c8ddf5;background:#f1f7ff;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:11px}#installConfirm h3{font-size:14px;color:#245695}.device-facts{margin:0;display:grid;grid-template-columns:70px minmax(0,1fr);gap:7px 10px;font-size:12px;line-height:1.5;user-select:text}.device-facts dt{color:#627792}.device-facts dd{margin:0;overflow-wrap:anywhere;color:#1d3656}.install-warning{font-size:12px;line-height:1.65;color:#8d5822;background:#fff6e7;padding:9px 11px;border-radius:7px}.device-actions{display:flex;gap:8px;justify-content:flex-end}.device-actions button{height:36px}#deviceClose{border:0;padding:6px;height:30px}
 @media(min-height:676px) and (max-height:770px){.left{gap:9px;padding-top:13px;padding-bottom:13px}#pick{height:72px;gap:3px}#pick svg{width:21px;height:21px}.smallhint{margin-top:2px}label{margin-bottom:4px}.left input,.left select{height:34px;padding-top:4px;padding-bottom:4px}.seg button{height:27px}}
 #sourceCode{padding:7px 0;white-space:pre;overflow:auto}
 #sourceCode .code-row{display:block;min-width:100%;width:max-content;padding:0 12px 0 5px;line-height:21px}
@@ -174,7 +178,7 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <div><label>构建配置</label><div class="seg"><button data-lock id="Debug" class="sel">Debug</button><button data-lock id="Release">Release</button></div></div>
 <div class="row duo"><button id="list" data-lock><svg><use href="#eye"/></svg>上传清单</button><button id="sync" data-lock><svg><use href="#icon-sync"/></svg>仅同步</button></div>
 <div id="runbox"><button class="primary" id="build"><svg viewBox="0 0 24 24" id="play"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></svg><span id="buildtext">开始编译</span></button>
-<div class="runtime-actions" id="runtimeActions"><button id="preview" title="在 Mac 桌面或 iOS 模拟器中运行应用" data-lock><svg><use href="#monitor"/></svg>预览</button><button id="debug" title="启动 LLDB，查看源码、变量与调用栈" data-lock><svg><use href="#terminal"/></svg>调试</button><button id="runtimeLogs" title="单独运行应用并持续查看运行日志" data-lock><svg><use href="#eye"/></svg>运行日志</button></div>
+<div class="runtime-actions" id="runtimeActions"><button id="preview" title="在 Mac 桌面或 iOS 模拟器中运行应用" data-lock><svg><use href="#monitor"/></svg>预览</button><button id="debug" title="启动 LLDB，查看源码、变量与调用栈" data-lock><svg><use href="#terminal"/></svg>调试</button><button id="runtimeLogs" title="单独运行应用并持续查看运行日志" data-lock><svg><use href="#eye"/></svg>运行日志</button><button id="installDevice" data-lock title="构建并安装到 iOS 模拟器，或选择已配对真机安装"><span class="device-entry-label"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 5h4M11 19h2"/></svg>安装到 iOS</span><span class="device-entry-detail">模拟器 / 真机</span></button></div>
 <p id="runtimeHint">Mac 桌面运行；调试使用 Debug 配置。</p>
 <button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div>
 </section>
@@ -219,12 +223,35 @@ dialog .hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.55}
 <p class="hint">默认由 Windows OpenSSH 提示登录，VCMacRemoteBuilder 不保存密码。<br>新主机请先点「检查连接」并核对指纹。</p></div>
 <div class="row"><button type="button" class="text" id="defaults">恢复默认设置</button><div class="gap"></div><button type="submit" class="primary">保存设置</button></div>
 </form></dialog>
+<dialog id="deviceModal" aria-labelledby="deviceTitle">
+<div class="device-content">
+<div class="row"><h2 id="deviceTitle">安装到 iOS</h2><div class="gap"></div><button id="deviceClose" title="关闭安装面板" aria-label="关闭安装面板"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+<div class="seg"><button id="installSimulatorTab" class="sel" aria-pressed="true">iOS 模拟器</button><button id="installPhysicalTab" aria-pressed="false">iPhone / iPad 真机</button></div>
+<section class="device-fields" id="simulatorInstall"><div class="device-help"><strong>在 Mac 的专用 iPhone 模拟器中安装</strong><br>Xcode 会构建 Simulator Debug 应用，并安装到本程序管理的 iPhone 模拟器。需要已安装兼容的 iOS Simulator runtime，不需要 Team、设备信任或 IPA，也不会把未签名真机 ZIP 当作模拟器应用。</div><p class="install-warning">将替换专用模拟器中相同 Bundle ID 的应用，可能覆盖应用内的更改。点击下方按钮即开始构建与安装。</p></section>
+<section class="device-fields" id="physicalInstall" hidden>
+<div class="device-help"><strong>先在 Mac 的 Xcode 中准备设备</strong><br>通过 USB 或已配对的网络连接，让 Xcode 识别并信任设备；在设备上开启开发者模式。Mac 还需配置可用的 Team、签名证书和描述文件。此入口安装项目生成的签名 Debug 应用，不接受 ZIP 或 IPA 文件。</div>
+<div><div class="row"><label class="gap" for="deviceSelect">1 · 选择实体设备</label><button class="text" id="refreshDevices">刷新设备</button></div><select id="deviceSelect" disabled><option value="">请先刷新设备，再手动选择</option></select><p class="smallhint" id="deviceDetail">刷新只读取 Mac 能看到的设备，不上传源码；需要登录时请在 OpenSSH 窗口中操作。</p></div>
+<div class="row"><div class="gap"><label for="deviceTeam">Team ID（可选）</label><input id="deviceTeam" maxlength="10" autocomplete="off" spellcheck="false" placeholder="10 位大写字母或数字"></div><div class="gap"><label for="deviceBundle">Bundle ID（可选）</label><input id="deviceBundle" autocomplete="off" spellcheck="false" placeholder="如 com.yourname.BuildCheck"></div></div>
+<p class="smallhint" style="margin-top:-8px">留空则沿用项目设置。示例需要你自行填写可用的个人 Bundle ID 和 Team；不会自动生成。</p>
+<label class="device-check"><input id="deviceProvision" type="checkbox">允许 Xcode 更新签名资料并向 Apple 注册这台设备（可选）</label>
+</section>
+<label class="device-check"><input id="deviceLaunch" type="checkbox" checked>安装后尝试启动应用</label>
+<p id="deviceMessage" class="device-status" role="status">选择 Xcode 项目后，可直接构建并安装到 Mac 上的专用模拟器。</p>
+<div class="device-actions" id="prepareActions"><button id="deviceCancel">取消</button><button class="primary" id="prepareInstall" disabled>构建并安装到模拟器</button></div>
+<section id="installConfirm" hidden>
+<h3>3 · 核对后确认安装</h3>
+<dl class="device-facts"><dt>目标设备</dt><dd id="confirmDevice"></dd><dt>应用</dt><dd id="confirmApp"></dd><dt>Bundle ID</dt><dd id="confirmBundle"></dd><dt>签名 Team</dt><dd id="confirmTeam"></dd><dt>安装后</dt><dd id="confirmLaunch"></dd></dl>
+<p class="install-warning">将替换设备上相同 Bundle ID 的应用，可能覆盖其中的更改。只有点击下方「确认安装」才会写入设备。</p>
+<div class="device-actions"><button id="rejectInstall">不安装</button><button class="primary" id="confirmInstall">确认安装</button></div>
+</section>
+</div></dialog>
 <div id="toast" hidden></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),post=(op,data={})=>window.ipc.postMessage(JSON.stringify({op,...data}));
 let cfg,active='',start=0,timer,test=false,toastId,raw='',pendingSample=false,debugPhase='idle',pane='output',gracefulTimer,forceCancelReady=false,debugStopPending=false;
-const labels={doctor:'检查连接',list:'上传清单',sync:'同步源码',build:'构建与打包',preview:'预览应用',debug:'源码调试',logs:'运行日志'};
+let devices=[],deviceIndex=-1,devicePhase='idle',installDecisionSent=false,deviceInstalled=false,deviceRequestedLaunch=true,installedStatus='',installMode='simulator',devicePrivacyIds=[];
+const labels={doctor:'检查连接',list:'上传清单',sync:'同步源码',build:'构建与打包',preview:'预览应用',debug:'源码调试',logs:'运行日志',devices:'刷新实体设备',deploy:'真机安装',siminstall:'安装到模拟器'};
 const modes={
  macapp:{title:'macOS 应用 · APP + DMG',detail:'通过 Xcode 构建 macOS 应用，打包为 .app 和 DMG 后自动取回。',xcode:true},
  ios:{title:'iOS 应用 · 签名 IPA',detail:'通过 Xcode 归档并导出签名 IPA。需要有效的签名配置和 ExportOptions.plist。',xcode:true,ios:true},
@@ -241,6 +268,115 @@ function toast(s){clearTimeout(toastId);$('toast').textContent=s;$('toast').hidd
 function status(s,mode=''){$('state').textContent=s;$('console').className='console panel '+mode}
 function connect(s,mode=''){$('connection').textContent=s;$('connection').className=mode}
 function elapsed(n){$('time').textContent=n.toFixed(1)+' s'}
+function deviceNotice(text,tone=''){$('deviceMessage').textContent=text;$('deviceMessage').className='device-status '+tone}
+function selectedDevice(){const d=devices[deviceIndex];return d&&d.available===true?d:null}
+function maskDeviceText(text){for(const id of devicePrivacyIds)text=text.split(id).join('…'+id.slice(-6));return text}
+function deviceText(value,fallback=''){return typeof value==='string'?maskDeviceText(value).slice(0,500):fallback}
+function deviceLabel(d){return [deviceText(d.name,'未命名设备'),deviceText(d.model),d.os?'iOS '+deviceText(d.os):'',deviceText(d.transport),'尾号 '+d.id.slice(-6)].filter(Boolean).join(' · ')}
+function updateDeviceControls(){
+ const busy=!!active,preparing=active==='deploy'||active==='siminstall';
+ $('refreshDevices').disabled=busy;$('deviceSelect').disabled=busy||!devices.some(d=>d.available===true);
+ for(const id of ['deviceTeam','deviceBundle','deviceLaunch','deviceProvision'])$(id).disabled=busy;
+ $('installSimulatorTab').disabled=busy;$('installPhysicalTab').disabled=busy;
+ $('prepareInstall').disabled=busy||!cfg?.project||(installMode==='physical'&&!selectedDevice())||!mode().xcode;
+ $('prepareInstall').textContent=installMode==='simulator'?'构建并安装到模拟器':'2 · 构建签名 Debug 应用';
+ $('prepareActions').hidden=['confirm','installing','installed'].includes(devicePhase);
+ $('confirmInstall').disabled=devicePhase!=='confirm'||installDecisionSent;
+ $('rejectInstall').disabled=devicePhase!=='confirm'||installDecisionSent;
+ $('deviceClose').disabled=preparing&&devicePhase==='installing';
+}
+function resetDeviceSelection(){
+ devices=[];deviceIndex=-1;const option=document.createElement('option');option.value='';option.textContent='请先刷新设备，再手动选择';$('deviceSelect').replaceChildren(option);$('deviceSelect').value='';
+ $('deviceDetail').textContent='刷新只读取 Mac 能看到的设备，不上传源码；需要登录时请在 OpenSSH 窗口中操作。';
+}
+function openDevices(){
+ if(active||!mode().xcode)return;
+ devicePhase='idle';installDecisionSent=false;deviceInstalled=false;installedStatus='';resetDeviceSelection();
+ $('deviceTeam').value='';$('deviceBundle').value='';$('deviceLaunch').checked=true;$('deviceProvision').checked=false;$('installConfirm').hidden=true;
+ switchInstallMode('simulator');$('deviceModal').showModal();updateDeviceControls();
+}
+function switchInstallMode(next){
+ if(active)return;
+ installMode=next;devicePhase='idle';installDecisionSent=false;deviceInstalled=false;resetDeviceSelection();$('installConfirm').hidden=true;
+ $('simulatorInstall').hidden=next!=='simulator';$('physicalInstall').hidden=next!=='physical';
+ $('installSimulatorTab').classList.toggle('sel',next==='simulator');$('installPhysicalTab').classList.toggle('sel',next==='physical');
+ $('installSimulatorTab').setAttribute('aria-pressed',next==='simulator');$('installPhysicalTab').setAttribute('aria-pressed',next==='physical');
+ deviceNotice(next==='simulator'?(cfg.project?'将在 Mac 的专用 iPhone 模拟器中构建并安装 Debug 应用。':'请先选择 Xcode 项目；不需要连接真机。'):(cfg.project?'先刷新并手动选择一台实体设备，再构建签名 Debug 应用。':'可以先刷新设备；开始构建前需要选择项目。'));
+ updateDeviceControls();
+}
+function refreshDevices(){
+ if(active||installMode!=='physical')return;
+ resetDeviceSelection();devicePhase='loading';$('installConfirm').hidden=true;
+ deviceNotice('正在只读查询设备列表；不会上传源码或安装应用。需要登录时请查看 OpenSSH 窗口。');
+ clearLog();showPane('output');lock('devices');status('正在查询实体设备','busy');append('› 刷新实体设备（只读，不上传源码）\n','info');
+ post('run',{cfg,action:'devices'});
+}
+function declineInstall(){
+ if(installDecisionSent)return;
+ installDecisionSent=true;devicePhase='cancelled';post('installDecision',{allow:false});
+ $('installConfirm').hidden=true;deviceNotice('已拒绝本次安装，等待任务结束。');updateDeviceControls();
+}
+function closeDevices(){
+ if(devicePhase==='installing'){toast('安装正在进行，请等待结果。');return}
+ if(devicePhase==='confirm')declineInstall();
+ else if((active==='devices'||active==='deploy')&&devicePhase!=='installed'){post('cancel');devicePhase='cancelled';deviceNotice('已请求取消，等待任务结束。')}
+ resetDeviceSelection();$('deviceModal').close();updateDeviceControls();
+}
+function prepareDeviceInstall(){
+ if(active)return;
+ if(installMode==='simulator'){
+   if(!cfg.project||!mode().xcode)return toast('请先选择要构建的 Xcode 项目。');
+   deviceRequestedLaunch=$('deviceLaunch').checked;devicePhase='simrunning';deviceInstalled=false;installedStatus='';installDecisionSent=false;
+   clearLog();showPane('output');lock('siminstall');status('正在构建并安装到 iOS 模拟器','busy');
+   append('› 安装到 iOS 模拟器：独立 Simulator Debug 构建，不使用真机或 IPA。\n','info');
+   if(!cfg.batch)append('如需登录，请在 OpenSSH 窗口中输入密码。\n','info');
+   $('deviceModal').close();post('run',{cfg,action:'siminstall',device:{launch:deviceRequestedLaunch}});return;
+ }
+ const d=selectedDevice();if(!d)return toast('请手动选择一台可用的实体设备。');
+ if(!cfg.project||!mode().xcode)return toast('请先选择要构建的 Xcode 项目。');
+ const team=$('deviceTeam').value.trim().toUpperCase(),bundle=$('deviceBundle').value.trim();
+ if(team&&!/^[A-Z0-9]{10}$/.test(team))return toast('Team ID 应为 10 位大写字母或数字。');
+ if(bundle&&!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(bundle))return toast('请填写有效的 Bundle ID，例如 com.yourname.BuildCheck。');
+ $('deviceTeam').value=team;deviceRequestedLaunch=$('deviceLaunch').checked;
+ devicePhase='building';installDecisionSent=false;deviceInstalled=false;installedStatus='';$('installConfirm').hidden=true;
+ deviceNotice('正在构建签名 Debug 应用并检查设备。尚未安装；完成后还需要你确认。');
+ clearLog();showPane('output');lock('deploy');status('准备真机安装 · 等待签名构建','busy');
+ append('› 真机安装：先构建并核对签名，再确认安装。\n','info');
+ if(!cfg.batch)append('如需登录，请在 OpenSSH 窗口中输入密码。\n','info');
+ post('run',{cfg,action:'deploy',device:{id:d.id,team,bundle,launch:deviceRequestedLaunch,provision:$('deviceProvision').checked}});
+}
+function deviceEvent(data){
+ const d=data||{};
+ if(d.event==='devices'){
+   const unique=new Set();devices=(Array.isArray(d.devices)?d.devices:[]).filter(item=>item&&typeof item.id==='string'&&item.id.length>0&&item.id.length<512&&!/[\x00-\x1f]/.test(item.id)&&!unique.has(item.id)&&unique.add(item.id));deviceIndex=-1;
+   devicePrivacyIds=[...new Set([...devicePrivacyIds,...devices.map(item=>item.id).filter(id=>id.length>=8)])].slice(-256);
+   const first=document.createElement('option');first.value='';first.textContent='请手动选择一台设备';$('deviceSelect').replaceChildren(first);
+   devices.forEach((item,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=deviceLabel(item)+(item.available===true?'':'（当前不可用）');opt.disabled=item.available!==true;$('deviceSelect').appendChild(opt)});
+   $('deviceSelect').value='';devicePhase='list';const available=devices.filter(item=>item.available===true).length;
+   deviceNotice(available?'找到 '+available+' 台可用实体设备，请手动选择。':'未找到可用实体设备。请先在 Mac 的 Xcode 中完成连接、信任与配对。');updateDeviceControls();return;
+ }
+ if(d.event==='ready'){
+   if(active!=='deploy')return;
+   if(installDecisionSent)return;
+   if(active!=='deploy'||devicePhase!=='building'||!$('deviceModal').open||!selectedDevice()){declineInstall();return}
+   if(typeof d.bundle!=='string'||!d.bundle||typeof d.team!=='string'||!/^[A-Z0-9]{10}$/.test(d.team)){declineInstall();deviceNotice('返回的应用标识或签名 Team 不完整，已拒绝安装。','bad');return}
+   devicePhase='confirm';$('confirmDevice').textContent=[deviceText(d.name,'所选设备'),deviceText(d.model),deviceText(d.os)].filter(Boolean).join(' · ');
+   $('confirmApp').textContent=deviceText(d.app,'已构建应用').split(/[\\/]/).pop();$('confirmBundle').textContent=d.bundle;$('confirmTeam').textContent=d.team;
+   $('confirmLaunch').textContent=d.launch?'尝试启动应用':'仅安装，不启动';
+   $('installConfirm').hidden=false;deviceNotice('签名检查已完成。请核对下方实际目标，尚未写入设备。');status('等待确认真机安装','busy');updateDeviceControls();return;
+ }
+ if(d.event==='installed'){
+   deviceInstalled=true;devicePhase='installed';$('installConfirm').hidden=true;
+   const label=d.simulator===true?'模拟器安装成功':'真机安装成功';
+   let detail=label+'：'+deviceText(d.name,'所选设备')+'\nBundle ID：'+deviceText(d.bundle,'见运行日志');
+   if(d.launchError){installedStatus='安装成功，启动未完成';detail+='\n启动未成功：'+deviceText(d.launchError,'请查看运行日志')}
+   else if(d.launched){installedStatus='安装成功，已启动应用';detail+='\n已启动应用。'}
+   else if(deviceRequestedLaunch){installedStatus='安装成功，未确认启动';detail+='\n未确认应用已启动，请在设备上检查。'}
+   else{installedStatus='安装成功';detail+='\n未请求启动应用。'}
+   installedStatus=label+(installedStatus==='安装成功'?'':installedStatus.slice('安装成功'.length));
+   deviceNotice(detail,'good');append('[安装结果] '+detail+'\n',d.launchError?'info':'ok');status(installedStatus,'good');if(!$('deviceModal').open)toast(installedStatus);updateDeviceControls();
+ }
+}
 function showPane(name){
  pane=name;$('outputView').hidden=name!=='output';$('debugView').hidden=name!=='debug';
  $('logTab').setAttribute('aria-selected',name==='output');$('debugTab').setAttribute('aria-selected',name==='debug');
@@ -315,13 +451,13 @@ function lock(a){
  active=a; document.querySelectorAll('[data-lock]').forEach(x=>x.disabled=!!a);
  if(!a){clearTimeout(gracefulTimer);forceCancelReady=false;debugStopPending=false;$('dbgForceStop').hidden=true;}
  $('build').classList.toggle('stop',!!a);$('build').disabled=false;
- $('play').style.display=a?'none':'block';$('buildtext').textContent=a?(a==='debug'?'结束调试':'取消任务'):idleButton();updateDebugger();
+ $('play').style.display=a?'none':'block';$('buildtext').textContent=a?(a==='debug'?'结束调试':'取消任务'):idleButton();updateDebugger();updateDeviceControls();
  clearInterval(timer);if(a){start=performance.now();elapsed(0);timer=setInterval(()=>elapsed((performance.now()-start)/1000),200)}
 }
 function clearLog(){raw='';$('log').replaceChildren();$('log').hidden=true;$('blank').hidden=false}
 function append(text,tone){
  if(!text)return;
- text=text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'').replace(/\r\n?/g,'\n').replaceAll('\\\\?\\','');
+ text=maskDeviceText(text).replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'').replace(/\r\n?/g,'\n').replaceAll('\\\\?\\','');
  $('blank').hidden=true;const l=$('log');l.hidden=false;
  const bottom=l.scrollHeight-l.scrollTop-l.clientHeight<50;
  raw+=text;
@@ -411,6 +547,20 @@ for(const id of ['Debug','Release'])$(id).onclick=()=>{cfg.profile=id;render()};
 for(const a of ['list','doctor','sync'])$(a).onclick=()=>run(a);
 $('preview').onclick=()=>run('preview');
 $('debug').onclick=()=>run('debug');$('runtimeLogs').onclick=()=>run('logs');
+$('installDevice').onclick=openDevices;$('refreshDevices').onclick=refreshDevices;
+$('installSimulatorTab').onclick=()=>switchInstallMode('simulator');$('installPhysicalTab').onclick=()=>switchInstallMode('physical');
+$('deviceSelect').onchange=()=>{
+ const value=$('deviceSelect').value;deviceIndex=/^\d+$/.test(value)?Number(value):-1;
+ const d=selectedDevice();if(!d)deviceIndex=-1;
+ $('deviceDetail').textContent=d?(deviceText(d.detail)||'已手动选择：'+deviceLabel(d)):'请手动选择一台可用的实体设备。';updateDeviceControls();
+};
+$('prepareInstall').onclick=prepareDeviceInstall;
+for(const id of ['deviceClose','deviceCancel','rejectInstall'])$(id).onclick=closeDevices;
+$('deviceModal').addEventListener('cancel',e=>{e.preventDefault();closeDevices()});
+$('confirmInstall').onclick=()=>{
+ if(active!=='deploy'||devicePhase!=='confirm'||installDecisionSent)return;
+ installDecisionSent=true;devicePhase='installing';deviceNotice('已确认安装，正在写入所选设备，请等待结果。');updateDeviceControls();post('installDecision',{allow:true});
+};
 $('logTab').onclick=()=>showPane('output');$('debugTab').onclick=()=>showPane('debug');
 for(const [id,op] of [['dbgContinue','continue'],['dbgNext','next'],['dbgStep','step'],['dbgOut','out'],['dbgPause','pause'],['dbgStop','stop'],['dbgBreak','break']])$(id).onclick=()=>command(op);
 for(const id of ['breakFile','breakLine'])$(id).oninput=()=>{cfg.break_file=$('breakFile').value.trim();cfg.break_line=Number($('breakLine').value)||0};
@@ -422,11 +572,11 @@ $('copy').onclick=async()=>{if(!raw)return toast('暂无日志');try{await navig
 }};
 $('clear').onclick=clearLog;
 window.addEventListener('keydown',e=>{
- if(active==='debug'&&!$('modal').open){
+ if(active==='debug'&&!$('modal').open&&!$('deviceModal').open){
    const b=({F5:'dbgContinue',F10:'dbgNext',F11:e.shiftKey?'dbgOut':'dbgStep'})[e.code];
    if(b){e.preventDefault();if(!e.repeat&&!$(b).disabled)$(b).click();return;}
  }
- if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!$('modal').open){e.preventDefault();run('build')}});
+ if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!$('modal').open&&!$('deviceModal').open){e.preventDefault();run('build')}});
 window.receive=m=>{
  switch(m.op){
  case 'init':cfg=normalize(m.cfg);test=m.test;render();if(test)$('sample').click();break;
@@ -441,8 +591,9 @@ window.receive=m=>{
  case 'output':$('output').value=m.path;break;
  case 'saved':$('modal').close();toast('设置已保存');break;
  case 'info':append(m.text,'info');break;
- case 'error':pendingSample=false;if(active&&active!=='debug')lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
+ case 'error':pendingSample=false;if(['devices','deploy','siminstall'].includes(active)){devicePhase='error';deviceNotice(m.text,'bad')};if(active&&active!=='debug')lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
  case 'debugEvent':debugEvent(m.data);break;
+ case 'deviceEvent':deviceEvent(m.data);break;
  case 'log':append(m.text);if(m.text.includes('[增量]')){connect('已通过 SSH 验证','good');status('同步源码中','busy')}
  if(m.text.includes('[sync]')&&active==='build')status(mode().xcode?'Mac 正在构建与打包':'Mac 正在编译','busy');
  if(m.text.includes('[预览]'))status(mode().ios?'iOS 模拟器启动中':'Mac 应用启动中','busy');
@@ -461,7 +612,24 @@ window.receive=m=>{
  if(/host key verification/i.test(raw))append('请先点「检查连接」并核对主机指纹。\n','info');
  if(/permission denied/i.test(raw))append('请检查 SSH 登录方式、用户名或远程登录权限。\n','info');
  }
- if(test)post('verified',{ok:m.ok&&raw.includes('合计')&&raw.includes('arm64')&&$('kind').value==='macapp'&&cfg.profile==='Release'&&cfg.scheme===''&&cfg.project_file===''&&$('build').disabled===false&&$('runtimeActions').hidden===false&&$('dbgStep').disabled===true&&cfg.break_line===0&&m.action==='list'});
+ if(test){
+   let ok=m.ok&&raw.includes('合计')&&raw.includes('arm64')&&$('kind').value==='macapp'&&cfg.profile==='Release'&&cfg.scheme===''&&cfg.project_file===''&&$('build').disabled===false&&$('runtimeActions').hidden===false&&$('dbgStep').disabled===true&&cfg.break_line===0&&m.action==='list';
+   $('installDevice').click();
+   ok=ok&&$('deviceModal').open&&installMode==='simulator'&&!$('prepareInstall').disabled;
+   $('installPhysicalTab').click();
+   ok=ok&&installMode==='physical'&&$('prepareInstall').disabled&&!$('deviceProvision').checked;
+   $('deviceCancel').click();
+   post('verified',{ok:ok&&!$('deviceModal').open});
+ }
+ if(['devices','deploy','siminstall'].includes(m.action)){
+   if(deviceInstalled){status(installedStatus,'good')}
+   else if(m.action!=='devices'){
+     if(m.cancelled||devicePhase==='cancelled'){devicePhase='cancelled';deviceNotice('本次安装已取消。');status('安装已取消')}
+     else if(!m.ok){devicePhase='error';deviceNotice(m.error||'安装任务未完成，请查看日志。','bad')}
+     else{devicePhase='error';deviceNotice('任务已结束，但未收到安装确认，请查看日志。');status('未确认安装结果')}
+   }else if(!m.ok){devicePhase='error';deviceNotice(m.error||'读取设备失败，请查看日志。','bad')}
+   updateDeviceControls();
+ }
  break;
  }
 };
