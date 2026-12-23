@@ -1,174 +1,140 @@
 # VCMacRemoteBuilder
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[下载 Windows x64 测试版 v1.5.0-beta.1](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.1/VCMacRemoteBuilder.exe) · [Beta 更新说明](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.5.0-beta.1) · [最新稳定版](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest) · [English](README.md)
 
-在 Windows 写代码，让 Mac 完成应用构建和打包。**VC 代表 V.Chord.Yu。** 客户端用 Rust 编写，只需一个 EXE：选择项目、查看日志，成功后取回应用包；也可直接构建并安装到 iOS 模拟器，或在确认后安装到已配对真机。
+**v1.5.0-beta.1 是供测试的预发布版，不是最新稳定版。**试用助手和记住密码等新功能时，请保留一个已验证可用的旧版本。
 
-![VCMacRemoteBuilder 的荧光绿终端界面](docs/desktop-zh.png)
+**在 Windows 写代码，让 Mac 构建；遇到问题，直接问 VC。**
 
-打开「构建选项」可调整 Scheme、架构和最低系统版本，查看上传清单或单独同步。界面底部始终保留构建和安装入口。
+这是一个单 EXE 的 Apple 开发工作台。左侧保留手动操作，右侧直接聊天：问设置、分析报错，也可以说出要做的事。原创荧光绿像素搭档 **VC** 会随思考、构建和结果改变状态；任务进度收在卡片里，原始日志和调试现场仍能展开。**VC** 取自作者网名 **V.Chord.Yu**。
 
-## Windows 上的 macOS 虚拟机，推荐 [Reims-Go](https://github.com/Nwflower/Reims-Go)
+![VCMacRemoteBuilder 对话工作台](docs/desktop-zh.png)
 
-如果想在同一台 Windows 电脑上编辑代码、使用 macOS 编译环境，推荐试试 **Reims-Go**。它的「连接 → SSH」面板会直接显示转发地址，配置起来很方便。已有实体 Mac 的话，通过 SSH 连接也可以。
+## Windows 上的 Mac 虚拟机，推荐 Reims-Go
 
-之前我们在 Reims-Go 的 Intel macOS 虚拟机中，分别用 C++20 和 Rust 构建了 **ARM64 / macOS 13.0** 与 **Intel / macOS 14.0** 两个版本。四份回传产物都检查了架构和最低系统版本，两个 Intel 程序也在虚拟机里运行通过。这里验证的是 C++/Rust 流程，不能据此声称 iOS 签名或商店分发已通过。
+想在一台 Windows 电脑上完成编辑与 Mac 编译，推荐 [Reims-Go](https://github.com/Nwflower/Reims-Go)。它的 SSH 面板直接显示转发地址，不必反复查来宾 IP，也不用向整个局域网开放 SSH。
 
-感谢 **Nwflower 和 Reims-Go 的贡献者们**。如果它也帮你省了事，欢迎去 [Reims-Go 仓库点个 Star](https://github.com/Nwflower/Reims-Go)。
+我们曾在 Reims-Go 的 Intel macOS 来宾中构建 Intel、Apple Silicon 的 DMG，预览 Intel 应用，并运行 iOS 模拟器示例。感谢 Nwflower 和贡献者把这套连接做得这么顺手。如果它也帮你省了事，欢迎去 [点个 Star](https://github.com/Nwflower/Reims-Go)。已有实体 Mac 的话，直接用 SSH 连接也可以。
 
-v1.2 中，我们在 Reims-Go 的 Intel 客户机上用 Xcode 26.6 实测了 BuildCheck：ARM64 和 Intel 的 DMG 均通过校验，Intel 桌面预览可见，iPhoneOS ARM64 未签名包已回传。这些结果不包含真机签名或安装验证。
+## 先选要做的事
 
-## 下载
-
-**[下载 VCMacRemoteBuilder.exe](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe)** · [SHA-256 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest/download/VCMacRemoteBuilder.exe.sha256) · [v1.4.0 发布页](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.4.0)
-
-发布版是**未签名的 Windows x64 程序**。请从本仓库下载、核对校验值，再自行判断是否信任该程序。校验值可以核对下载内容，不等同于代码签名证书。
-
-```powershell
-Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256
-```
-
-界面为简体中文。Windows 需要系统 **OpenSSH 客户端**和 **Microsoft Edge WebView2 Runtime**；运行发布版不需要安装 Python、Node.js、Rust，也不用带着一堆配套脚本。
-
-## 先选清楚要交付什么
-
-| 模式 | 产物 | 前提 |
-|---|---|---|
-| **macOS 应用**（`macapp`，默认） | Xcode `.app` 与经过校验的压缩 `.dmg` | 完整 Xcode、macOS SDK、共享 Scheme |
-| **签名 iOS 应用**（`ios`） | 导出的 `.ipa`，检查真机平台及团队签名 | 完整 Xcode、iPhoneOS SDK、正确的项目签名、证书/描述文件和 `ExportOptions.plist` |
-| **iOS 编译检查**（`ioscheck`） | 未签名的 iPhoneOS `.app` 与 `-unsigned.zip` | 完整 Xcode、iPhoneOS SDK；用于验证编译 |
-| **CMake / Cargo / Ninja** | 可执行文件、库或指定的构建输出 | 所选构建系统及项目工具链 |
-
-**未签名 ZIP 不是 IPA，不能安装到 iPhone 或 iPad。** 签名导出失败就会报错，不会拿未签名包冒充 IPA。IPA 导出不会自动安装到设备。程序不上传 App Store Connect，也不执行 macOS 公证；需要安装时，请使用独立的「安装到 iOS」入口。
-
-macOS 模式可选择 ARM64、Intel 和最低系统版本。iOS **打包模式**固定构建 **ARM64 真机**版本，不是模拟器或 Mac Catalyst；最低 iOS 版本留空时沿用项目设置。设置部署版本并不能让不兼容的依赖自动支持旧系统。
-
-## 准备 Mac
-
-1. 在「系统设置 → 通用 → 共享」开启「远程登录」，只允许需要的构建账户。
-2. 安装**完整 Xcode**，启动一次，完成许可确认和所需平台组件安装。确认当前开发者目录指向 Xcode，而不是仅有 Command Line Tools。
-3. 安装 **Node.js 24**，提供能在非交互式终端中加载的 `activate.zsh`。只做 Xcode 构建时，**不要求安装 CMake、Ninja、Cargo 或 Zig**。
-4. 要导出签名 IPA，先在 Mac 上配置好项目的团队及签名，并准备与当前 Xcode 和分发方式匹配的 `ExportOptions.plist`。
-
-可以先在 Mac 终端检查：
-
-```zsh
-xcode-select -p
-xcodebuild -version
-xcodebuild -showsdks
-```
-
-公开默认值为 `127.0.0.1:2222`、用户 `builder`、DevKit 目录 `DevKit`（相对于 Mac 用户主目录）。请改成自己的地址和账户；实体 Mac 通常填写其主机名/IP，端口为 22。
-
-以下示例只在文件**尚不存在**时创建激活脚本，不覆盖旧文件，也不安装工具：
-
-```zsh
-mkdir -p "$HOME/DevKit"
-if [[ ! -e "$HOME/DevKit/activate.zsh" && ! -L "$HOME/DevKit/activate.zsh" ]]; then
-  cat > "$HOME/DevKit/activate.zsh" <<'ZSH'
-export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"
-ZSH
-fi
-/bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null; node --version; xcrun --find xcodebuild'
-```
-
-每条 SSH 构建任务都会通过 `/bin/zsh -f` 加载该文件。不要在其中等待输入、启动交互 shell 或自动安装软件。应用不会改写原有 shell 启动文件或全局开发者设置。
-
-## 构建与打包
-
-1. 打开 `VCMacRemoteBuilder.exe`，填写连接信息并点「检查连接」。首次连接先核对 Mac 主机指纹。密码只在 OpenSSH 窗口输入，程序不保存密码。
-2. 选择**包含工程的文件夹**，点「上传清单」。如果自动发现结果不唯一，在设置中填写相对于项目目录的 `.xcworkspace` 或 `.xcodeproj` 路径。
-3. 填写共享 **Scheme**，或留空自动选择。选好产物类型、构建配置和平台设置；签名 IPA 还需填写导出配置的相对路径，默认 `ExportOptions.plist`。
-4. 点击「构建并打包」，观察实时日志。完成后打开产物目录，其中包含回传归档、展开文件和报告。
-
-「载入示例」提供真实的 **BuildCheck** Xcode 工程，内含共享的 `BuildCheck` Scheme 和 Objective-C++/C++20 应用，默认选择 `macapp / Release`。切到 `ioscheck` 可以检查未签名真机编译。示例不附带签名团队或 IPA 分发凭据。
-
-CMake、Cargo 和独立 Ninja 仍然保留。其中「自动识别」只按 `CMakeLists.txt`、`Cargo.toml`、`build.ninja` 的顺序识别，不自动选择 Xcode 工程。Rust macOS 目标需要先在 Mac 激活环境，再安装所需标准库：
-
-```zsh
-rustup target add aarch64-apple-darwin
-rustup target add x86_64-apple-darwin
-```
-
-## 安装到 iOS：默认模拟器，真机需确认
-
-选择 Xcode 项目后，点击左侧 **「安装到 iOS」**。这与「构建并打包」分开，不需要先导出、搬运或手动选择 IPA/ZIP。
-
-### iOS 模拟器（默认）
-
-1. 保持「iOS 模拟器」选项，按需勾选「安装后尝试启动应用」。
-2. 点击「构建并安装到模拟器」。程序用独立的 **Simulator Debug** 配置构建，在 Mac 上创建或复用自己管理的 iPhone 模拟器，然后安装。
-3. 查看主窗口的日志与结果。安装成功但启动失败会分别提示，不会把启动错误说成安装失败。
-
-Mac 需要已经安装兼容的 iOS Simulator runtime。此流程不需要 Team、真机信任或开发签名，不使用打包模式生成的未签名 iPhoneOS ZIP，也不会连接真实 iPhone。相同 Bundle ID 的应用会在专用模拟器中被替换，可能覆盖应用内的更改。
-
-### iPhone / iPad 真机（可选）
-
-这是由 **Mac 上的 Xcode 工具链**执行的开发安装，不是 Windows 直接给手机装包，也不绕过签名。当前没有已验证的真机安装测试结果。
-
-以 iPhone 17 为例，先在 Mac 完成准备：
-
-- 让兼容当前设备系统的 Xcode 在「Devices and Simulators」中识别手机；完成 USB 或网络配对，并在手机上确认信任。
-- 在设备上开启开发者模式，按系统要求完成重启和确认。
-- 在 Mac 上配置项目的开发团队、证书和匹配的 provisioning profile，确保该团队允许为这台设备构建。
-
-**手机插在 Windows USB 上，不代表 Reims-Go 中的 Mac 已经能访问它。** 需要可用的设备传递方案，或先在 Mac 的 Xcode 中完成网络配对；以 Xcode 实际能否看到设备为准。程序不会自动配置 USB 传递或替你完成信任。
-
-准备好后：
-
-1. 切到「iPhone / iPad 真机」，点「刷新设备」。这一步只读取 Mac 可见的设备，不上传源码、不安装；再手动选择一台可用设备，程序不会自动选中。
-2. Team ID 和 Bundle ID 都可留空沿用项目。需要覆盖时，Team ID 填 10 位大写字母或数字，Bundle ID 填自己的唯一标识。BuildCheck 示例不附带可用的团队或个人标识。
-3. 默认不勾选「允许 Xcode 更新签名资料并向 Apple 注册这台设备」。只有你明确同意更新 provisioning 资料和注册所选设备时才勾选；可能需要 Mac 已有的开发者账户与网络访问。
-4. 点击「构建签名 Debug 应用」。程序先编译、核对签名，再显示实际应用标识、Team 和设备，**此时尚未安装**。
-5. 核对后点击「确认安装」。相同 Bundle ID 的旧应用可能被替换，应用内更改可能被覆盖；点「不安装」、关闭确认窗口或按 Esc 都会拒绝本次安装。
-
-该入口只安装从当前项目和 Scheme 构建的签名 Debug 应用，**不接收外部 IPA/ZIP，也不会安装未签名包**。签名或配置不满足时直接报错，不退化为其他安装方式。密码仍只交给系统 OpenSSH；程序不保存密码。安装结果与可选的启动结果分开显示，也不会自动重试安装。
-
-## 预览、源码调试和运行日志
-
-Xcode 模式提供三个独立入口，与应用打包分开：
-
-| 操作 | 用途 |
+| 目标 | 得到什么 |
 |---|---|
-| **预览** | 单独构建 Debug 应用，在 Mac 桌面或 iOS 模拟器中启动。 |
-| **调试** | 启动 LLDB 会话；收到停止事件后，在「调试现场」显示源码位置、局部变量和调用栈。 |
-| **运行日志** | 运行 Debug 应用，在有时间上限的观察会话中回传输出，不进入交互调试。 |
+| 打包 macOS 应用 | Intel 或 Apple Silicon 的 `.app` 和经过校验的 `.dmg` |
+| 导出 iOS 应用 | 使用项目签名配置导出的 `.ipa` |
+| 检查 iOS 真机编译 | 未签名 `.app` 与 ZIP，**不能直接安装到手机** |
+| 不接手机先看效果 | 安装到 Mac 上的项目专用 iPhone 模拟器 |
+| 安装到自己的 iPhone / iPad | 开发签名的 Debug 应用，核对设备后确认安装 |
+| 找 Bug | 预览、运行日志或 LLDB 源码单步调试 |
+| 构建工具或库 | CMake、Cargo、独立 Ninja 的产物 |
 
-`ios` 和 `ioscheck` 的这三个入口都使用 **iOS 模拟器，不连接或安装到 iPhone/iPad 真机**。程序会创建或复用自己管理的模拟器；请先在 Xcode 中安装兼容的 iOS Simulator runtime。模拟器构建与打包用的真机 App、IPA 是两条独立流程。
+安装流程从**源码**构建，不接收任意 IPA，也不会把未签名 ZIP 变成可安装应用。模拟器与真机是不同目标，即使都使用 ARM64。**不配置 AI Key，也能使用全部手动功能。**
 
-请先用 SSH 对应的账户登录 Mac 图形桌面。Mac 预览和调试需要当前主机能够运行的架构；Debug 配置也应保留可用的调试符号。若 macOS 提示授权开发者工具，请在 Mac 上处理。启动失败或调试器附加被拒绝时会明确报错，不会显示为预览成功。
+## 准备构建环境
 
-启动前可打开「调试现场」，填写相对于项目根目录的源码路径和行号，例如 `BuildCheck.mm`、`33`。停止后查看返回的源码、当前位置、变量和调用栈，使用「继续」「单步跳过」「单步进入」「跳出」「暂停」或「设断点」。源码缺失、变量被优化等情况会影响 LLDB 返回的内容；界面不接受任意 LLDB 命令或表达式。
+**Windows：**需要系统 OpenSSH 客户端和 Microsoft Edge WebView2 Runtime。运行发布版不需要 Python、Node.js、Rust 或 VS Code。EXE 未签名，可用 `Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256` 与[v1.5.0-beta.1 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.1/VCMacRemoteBuilder.exe.sha256)核对。
 
-**快速上手**：载入示例，在「调试现场」填入上面的文件和行号，点击「调试」。停在 main 后按 **F5** 继续，命中第 33 行后试试 **F10**（单步跳过）、**F11**（单步进入）和 **Shift+F11**（跳出）。点击源码行号可填入断点栏，再点「设断点」确认。调试会话最长 5 分钟，运行日志最长 60 秒，预览显示前 12 秒的启动输出。为兼容 Xcode 26，Objective-C 方法帧只显示源码和调用栈，不自动展开对象。
+**Mac：**为构建账户开启「远程登录」；安装完整 Xcode，首次打开后完成设置，并安装需要的 SDK 和模拟器运行时。安装 Node.js 24，用来运行内嵌 worker。只做 Xcode 项目时，CMake、Ninja 和 Cargo 不是必需项。
 
-「停止」先请求正常结束调试；五秒后仍无响应，会出现「强制取消」，用于关闭当前 SSH 任务。命中断点、看到源码或变量不代表整个会话已完整结束；停止后仍要查看退出与清理结果。若日志提示应用退出未确认，请在 Mac 或模拟器中检查本次残留进程。调试不会发布新的分发归档，也不替换上次成功的应用包。要制作 DMG 或签名 IPA，请结束运行会话后使用「构建并打包」。
+应用在非交互式终端中加载 `~/DevKit/activate.zsh`。如果工具已经装好，该文件可以类似这样：
 
-## 同步、产物与 VS Code
+```zsh
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"
+export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+```
 
-只构建**可信项目**：Xcode Build Phase 和其他构建脚本都在 Mac 账户下执行。独立构建目录不是安全沙箱。首次上传前请查看上传清单；内置排除规则不能识别所有敏感内容。
+在 Mac 上验证：
 
-同步时上传发生变化的完整文件，保留未变文件的时间信息，并从专用镜像移除已删除的源码。它不是后台监听，也不是块级差分。额外排除项可写入 UTF-8 的 `.macbuildignore`；不读取 `.gitignore`，不支持 `!` 反选。源码符号链接和重解析点会被拒绝；Shell 脚本请使用 LF 换行。
+```zsh
+/bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null && node --version && xcodebuild -version && xcodebuild -showsdks'
+```
 
-为兼容旧版，设置与工作区快照仍保存在 `%LOCALAPPDATA%\WinMacBuild\Desktop`，默认产物位于其中的 `Results`。Mac 缓存仍为 `~/Library/Caches/WinMacBuild-v1`。本次构建或传输失败不会替换上次成功结果。原始 tar 保留 macOS 链接和权限，Windows 展开时跳过链接。
+不要在该脚本中等待输入或自动安装工具。程序不改写 shell 启动文件。公开默认连接为 `127.0.0.1:2222`、用户 `builder`、DevKit 目录 `DevKit`，请在右上角设置中改成自己的值；DevKit 路径相对于 Mac 用户主目录，实体 Mac 通常使用实际主机名和 22 端口。
 
-「用 VS Code 打开」会创建独立工作区，保存当时的构建设置，并提供 **Ctrl+Shift+B** 任务；不会替换项目自己的 `.vscode`。改过设置或移动 EXE 后，请从应用重新打开工作区。升级后也请检查保存的模式：旧版的「自动识别」不会悄悄变成 Xcode 模式。
+### 选择登录方式
+
+右上角「设置」里的「Mac 登录」提供三种方式：
+
+| 方式 | 行为 |
+|---|---|
+| 每次由 OpenSSH 提示登录 | 在 OpenSSH 自己的窗口输入，程序不保存这里输入的密码 |
+| 记住密码 · 本机加密 | 在设置中填写 Mac 账户密码并保存，后续连接不用重复输入 |
+| 仅使用现有 SSH 密钥 | 使用默认位置的 SSH 密钥或 ssh-agent，不弹密码窗口 |
+
+**首次连接先选交互登录**，点「检查连接」，对照 Mac 核对主机指纹后再接受。记住密码和密钥模式只连接已经信任的主机，不会代替你接受陌生或发生变化的指纹。
+
+程序只保存**一份密码**，使用 Windows 当前用户的 DPAPI 加密，并绑定主机、端口和用户名。更换其中任一项，都需要对应密码。同一连接已有密码时，输入框留空可沿用；填写新密码时，必须再次确认替换才会覆盖旧记录，换主机或账户时也一样。「忘记已存密码」经确认后删除本机记录。密码文件位于 `%LOCALAPPDATA%\WinMacBuild\Desktop\secure`，不写进项目或导出的工作区，不回显给界面、不发送给 AI，也不进入发布包。
+
+记住密码模式只处理普通 SSH 密码认证，不处理二次验证、keyboard-interactive 或私钥口令；遇到这些情况请使用交互登录。加密记录属于当前 Windows 账户，复制到另一用户或电脑不能用来迁移密码。
+
+连接参数以应用设置为准，不加载 SSH 配置文件中的主机规则。
+
+## 和 VC 说要做什么
+
+在右侧对话框打字，Enter 发送、Shift+Enter 换行；可随时停止生成。**不接入麦克风或语音识别。**
+
+VC 的范围仅限本软件：解释设置、分析错误、帮助构建和调试。**实际操作由 Rust 本地规则识别你当前明确输入的指令，不由模型回复、日志附件或历史消息触发。**模型没有任意 Shell、源码编辑、任意文件读取、任意网络请求或原始 LLDB 命令的能力。
+
+普通直接操作开始前会显示任务卡：列出动作、项目和受影响的设置，留出 **4 秒取消时间**。按 Esc 可取消待执行卡片，离开对话视图时暂停倒计时。执行时对应控件与状态会给出反馈，不会只在聊天里说“做了”。咨询性问题不启动构建；指令有歧义时先澄清，也不自动重试同一操作。卡片超时或项目、设置发生变化后，原操作不再有效；打开历史对话不会重放其中的操作。
+
+VC 改过构建参数后，最近一次仍有效的任务卡会提供「恢复上次参数」。没有任务运行、设置仍与该卡片一致时，可以恢复这次改动的参数；**不撤销远端任务、不删除已取回的产物，也不回滚账户或连接设置**。后续操作或设置变化后，旧卡片的恢复入口会失效。
+
+预览、调试、运行日志、签名 IPA 等需要额外决策的动作，会先要求确认。要求安装时，VC 最多打开现有安装面板，不能替你选设备、授予签名权限或点最终确认。构建是否成功以真实任务事件为准，不以 AI 的措辞为准。
+
+### 配置模型和中转站
+
+「AI 助手」只维护**一份可修改的接入配置**：提供商预设、接口协议、API 地址、模型 ID 和 API Key。模型名按中转站实际支持填写，不根据 Key 前缀猜厂商。
+
+| 服务 | 协议 | API Base 示例 |
+|---|---|---|
+| OpenAI | Chat Completions 或 Responses | `https://api.openai.com/v1` |
+| Claude | Anthropic Messages | `https://api.anthropic.com/v1` |
+| DeepSeek | Chat Completions | `https://api.deepseek.com` |
+| 豆包 / 火山方舟 | Chat Completions | `https://ark.cn-beijing.volces.com/api/v3` |
+| 自定义中转站 | 选择该站实现的协议 | 站点文档中的 Base URL 或完整接口地址 |
+
+预设只是起点，不保证每个站点、模型都接受相同参数。换站或换模型后先测试连接。**连接测试会发出模型请求，可能消耗额度或 Token。**鉴权失败、限流、网络错误和中断的回答会单独提示，不盲目重发。
+
+只使用你愿意托付对话内容的中转站。远程接口要求 HTTPS，仅本机回环网关允许 HTTP。请求由 Rust 后端发送，WebView 不直接联网；不跟随重定向，不把密钥放进 URL。Key 使用 Windows 当前用户的 DPAPI 加密保存。换 API 地址时要重新填写 Key，不会偷偷把旧 Key 带到新站。
+
+### 上下文和历史
+
+默认只附上当前操作、平台和任务状态的脱敏摘要。**详细日志需逐次选择：**先预览脱敏片段，再决定这次是否发送。不自动附源码、局部变量、设备标识、签名资料或 API Key。脱敏只是防护，发送前仍应自己看一眼。
+
+历史按钮显示每个**项目与接入端点下最近 30 个会话**。默认新建对话，点历史才继续旧会话。接入配置和历史按 Windows 当前用户加密，位于 `%LOCALAPPDATA%\WinMacBuild\Desktop\Assistant`；不保存可重复使用的原始日志附件。换项目或中转站会隔离历史，不自动把旧对话发给新站。支持删除会话和清空本地历史。
+
+## 构建、安装和调试
+
+拖入项目目录，或点「载入示例」使用内嵌的 **BuildCheck** Xcode 应用。展开「构建选项」设置 Scheme、架构、最低系统版本以及查看上传清单。找到多个 Xcode 项目时，在设置中指定相对路径 `.xcworkspace` 或 `.xcodeproj`。**Ctrl+Shift+B** 开始构建。
+
+「安装到 iOS」默认选择模拟器。在 Mac 上创建或复用项目专用设备，可选择安装后启动。同 Bundle ID 的应用可能被替换，不会重置个人模拟器。
+
+真机安装要求 **Mac 的 Xcode 实际能看到设备**。先配对、信任、开启开发者模式，并在 Mac 上配置开发签名。手机插在 Windows USB 上，不代表虚拟机可见。刷新列表、手动选择可用设备，构建后再核对应用、Team 和目标设备。自动更新描述文件、向 Apple 注册设备默认关闭，必须主动同意。安装与启动分别报告；真机验证仍需要你的硬件和有效签名配置。
+
+分发 IPA 使用独立的签名导出流程，需要项目内的 `ExportOptions.plist`，并指定本地导出目的地。不上传 App Store Connect；签名失败不会生成“假 IPA”。macOS DMG 不会自动公证。
+
+预览、运行日志、源码调试分别使用独立 Debug 构建；iOS 对应模拟器，不对应真机。使用与 SSH 相同的账户登录 Mac 桌面，并保留调试符号。试用 LLDB 时可设断点 `BuildCheck.mm:33`：停在 `main` 后按 **F5** 继续，**F10** 单步跳过，**F11** 单步进入，**Shift+F11** 跳出。点源码行号可以填写新断点。
+
+预览显示前 12 秒启动输出，运行日志最长 60 秒，调试最长 5 分钟。为规避 Xcode 26 的 LLDB 问题，Objective-C 方法帧不自动展开对象。先正常停止再强制取消；若退出未确认，应在 Mac 检查目标进程。命中断点不代表清理已经成功。
+
+## 存储和其他构建方式
+
+只构建可信项目：Xcode Build Phase 等脚本以 Mac 账户执行，不是安全沙箱。同步上传变化文件、保留未变时间戳，只把删除映射到专用源码副本；无后台监听，不反向同步。可在 UTF-8 `.macbuildignore` 中增加 glob 排除项，不读取 `.gitignore`，不支持 `!` 反选。内置凭据过滤不能代替上传前检查。
+
+设置、工作区和默认产物保留在 `%LOCALAPPDATA%\WinMacBuild\Desktop`，沿用原目录以兼容升级；Mac 缓存位于 `~/Library/Caches/WinMacBuild-v1`。保留回传 tar 以保存 Unix 权限和链接，构建失败不会覆盖成功结果。VS Code 按钮生成独立工作区、配置快照和构建快捷键。
+
+通用项目自动检测顺序是 `CMakeLists.txt`、`Cargo.toml`、`build.ninja`。CMake 使用 Ninja；worker 优先使用可用的 Zig，否则使用 Apple Clang。独立 Ninja 规则须遵守目标设置。Cargo 需要在 Mac 装好目标标准库，例如 `rustup target add aarch64-apple-darwin`。检查 Mach-O 文件头不等于证明所有依赖支持所选的最旧系统。
 
 ## 从源码构建
 
-Windows x64 需要 Rust MSVC 工具链和 Visual Studio C++ Build Tools，图标会在编译时嵌入。
+使用 Visual Studio Developer PowerShell，准备 Rust MSVC、Windows SDK 和 Visual C++ 工具。测试还需要 Node.js、CMake、Ninja 和 tar。
 
 ```powershell
+cargo test --release --locked
 cargo build --release --locked
 ```
 
-输出为 `target\release\VCMacRemoteBuilder.exe`。测试请在 **Visual Studio Developer PowerShell** 中执行，并确保 Node.js、CMake、Ninja、Cargo、`tar` 都在 `PATH`：
-
-```powershell
-cargo test --release --locked -- --nocapture
-```
-
-本地测试覆盖协议和产物检查，不能代替对实际 Mac SDK、签名身份及分发配置的验证。正式分发应用前，请在自己的 Mac 上完成相应测试。
+产物为 `target\release\VCMacRemoteBuilder.exe`。模型适配测试使用本地模拟网关，不使用真实客户 Key，不能据此保证每个中转站都兼容。记住密码测试使用隔离的模拟 SSH 和 helper 进程，不读取你的 Mac 凭据。macOS 工作流检查 Xcode 示例与 LLDB；实际 SSH 登录、中转站兼容性和真机部署仍需结合自己的环境验证。发布包仅含 EXE 与校验文件，不带缓存、凭据、对话或构建日志。
 
 ## 许可证
 

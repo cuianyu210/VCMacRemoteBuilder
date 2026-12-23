@@ -47,6 +47,7 @@ pub struct Config {
     user: String,
     devkit: String,
     batch: bool,
+    remember_password: bool,
     output: String,
 }
 impl Default for Config {
@@ -70,12 +71,14 @@ impl Default for Config {
             user: "builder".into(),
             devkit: "DevKit".into(),
             batch: false,
+            remember_password: false,
             output: String::new(),
         }
     }
 }
 enum Ui {
     Ipc(String),
+    Assistant(Value),
     Show(Value),
     Finished(Value),
     Drag(String),
@@ -93,6 +96,9 @@ fn notify_error(s: &str) {
 }
 fn launch() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
+    if let Some(code) = ssh_login::entry(&args) {
+        std::process::exit(code);
+    }
     let test = args.first().map(String::as_str) == Some("--ui-check");
     let _scratch = if test {
         Some(
@@ -155,7 +161,7 @@ fn launch() -> Result<()> {
     let proxy = ev.create_proxy();
     let icon = Icon::from_rgba(include_bytes!("../assets/icon.rgba").to_vec(), 64, 64).ok();
     let window = WindowBuilder::new()
-        .with_title("VCMacRemoteBuilder")
+        .with_title(concat!("VCMacRemoteBuilder  ·  v", env!("CARGO_PKG_VERSION")))
         .with_theme(Some(tao::window::Theme::Dark))
         .with_inner_size(LogicalSize::new(1140., 775.))
         .with_min_inner_size(LogicalSize::new(800., 575.))
@@ -170,7 +176,20 @@ fn launch() -> Result<()> {
     let opening = std::cell::Cell::new(true);
     let view = WebViewBuilder::new_with_web_context(&mut context)
         .with_background_color((8, 11, 12, 255))
-        .with_html(include_str!("../assets/ui.html"))
+        .with_html(
+            include_str!("../assets/ui.html")
+                .replace("/* VC_STYLE */", include_str!("../assets/chat.css"))
+                .replace(
+                    "<!-- VC_SETTINGS -->",
+                    include_str!("../assets/ai-settings.html"),
+                )
+                .replace("<!-- VC_DIALOGS -->", include_str!("../assets/chat.html"))
+                .replace(
+                    "/* VC_SETTINGS_JS */",
+                    include_str!("../assets/ai-settings.js"),
+                )
+                .replace("/* VC_CHAT_JS */", include_str!("../assets/chat.js")),
+        )
         .with_devtools(false)
         .with_navigation_handler(move |uri| {
             (uri.starts_with("data:text/html;charset=utf-8;base64,") || uri == "about:blank")
@@ -193,6 +212,9 @@ fn launch() -> Result<()> {
     let mut active: Option<Arc<AtomicBool>> = None;
     let mut commands: Option<std::sync::mpsc::SyncSender<Value>> = None;
     let mut pending_install = false;
+    let mut agent = assistant::Agent::new(base.clone());
+    let mut project = config.project.clone();
+    let mut debugging = false;
     let mut latest: Option<PathBuf> = None;
     let mut closing = false;
     if test {
@@ -208,25 +230,60 @@ fn launch() -> Result<()> {
         let send=|v:Value|{let _=view.evaluate_script(&format!("window.receive({});",v));};
         match event{
             Event::WindowEvent{event:WindowEvent::CloseRequested,..}=>{
+                agent.shutdown();
                 if let Some(flag)=&active{closing=true;flag.store(true,Ordering::Relaxed);}else{*flow=ControlFlow::Exit;}
             }
+            Event::UserEvent(Ui::Assistant(v))=>agent.callback(v,&send),
             Event::UserEvent(Ui::Show(v))=>{
                 if v["op"]=="deviceEvent" && v["data"]["event"]=="ready" {pending_install=true;}
                 send(v)
             }
             Event::UserEvent(Ui::Finished(v))=>{
+                debugging=false;agent.complete(&v);
                 active=None;commands=None;pending_install=false;
                 if let Some(path)=v["dir"].as_str(){latest=Some(PathBuf::from(path));}
                 send(v);
                 if closing{*flow=ControlFlow::Exit;}
             }
-            Event::UserEvent(Ui::Drag(s))=>if active.is_none(){send(json!({"op":"project","path":s}))},
+            Event::UserEvent(Ui::Drag(s))=>if active.is_none()&&!agent.busy()&&!agent.running(){
+                latest=None;project=s.clone();agent.project(&project);send(json!({"op":"project","path":s}))
+            }else{send(json!({"op":"aiNotice","text":"请先结束当前请求，再切换项目。"}))},
             Event::UserEvent(Ui::Ipc(s))=>{
+                let s=zeroize::Zeroizing::new(s);
+                let mut error_op="error";
                 let handle=(||->Result<()>{
-                    let msg:Value=serde_json::from_str(&s)?;
+                    let mut msg:Value=serde_json::from_str(&s).context("界面请求格式有误")?;
+                    let new_password=zeroize::Zeroizing::new(match msg.get_mut("sshPassword") {
+                        Some(Value::String(value)) => std::mem::take(value),
+                        _ => String::new()
+                    });
+                    let initial_op=msg["op"].as_str().context("未知请求")?;
+                    let from_chat=initial_op.starts_with("ai");
+                    if from_chat {
+                        error_op=if matches!(initial_op,"aiSave"|"aiTest"|"aiClear"){"aiSettingsError"}else{"aiError"};
+                        let p=proxy.clone();
+                        let result=agent.handle(&msg,active.is_some(),debugging,&project,&send,Arc::new(move|v|{let _=p.send_event(Ui::Assistant(v));}));
+                        if let Some(Value::String(key))=msg.get_mut("profile").and_then(|v|v.get_mut("key")){zeroize::Zeroize::zeroize(key);}
+                        let Some(next)=result? else{return Ok(())};
+                        msg=next;
+                    }else if agent.busy() && matches!(initial_op,"run"|"choose"|"sample"|"save"|"vscode"|"forgetPassword"){
+                        send(json!({"op":"aiNotice","text":"有一张操作卡正在等待处理。请先确认或取消。"}));return Ok(())
+                    }
+                    let acknowledge=||{if from_chat{send(msg["receipt"].clone());}};
                     let op=msg["op"].as_str().context("未知请求")?;
                     match op{
-                        "ready"=>send(json!({"op":"init","cfg":config,"test":test,"home":base})),
+                        "ready"=>{
+                            send(json!({"op":"init","cfg":config,"test":test,"sshSaved":ssh_login::has(&base,&config),"sshStored":ssh_login::stored(&base)}));
+                            match agent.initial(&config){
+                                Ok(v)=>send(v),Err(_)=>send(json!({"op":"aiNotice","text":"本机 AI 配置未能解密。请在接入设置中重新配置，手动功能不受影响。"}))
+                            }
+                        }
+                        "openInstall" if from_chat=>{acknowledge();send(json!({"op":"aiOpenInstall"}));},
+                        "forgetPassword" if active.is_none() && msg["confirmed"]==true=>{
+                            ssh_login::clear(&base)?;config.remember_password=false;
+                            setup::save(&settings,&config)?;
+                            send(json!({"op":"forgotPassword"}));
+                        }
                         "verified" if test=>{
                             if msg["ok"]==true {*flow=ControlFlow::Exit;}
                             else {*flow=ControlFlow::ExitWithCode(6);}
@@ -248,27 +305,42 @@ fn launch() -> Result<()> {
                                 }
                             }
                         }
-                        "results"=>{
+                        "results"|"outputs"=>{
                             let path=latest.clone().unwrap_or_else(||setup::results(&base,&config));
                             fs::create_dir_all(&path)?;native::reveal(&path)?;
+                            acknowledge();
                         }
-                        "choose"|"output"|"sample" if active.is_none()=>{
+                        "choose"|"output"|"sample" if active.is_none() && !agent.running()=>{
                             let path=if op=="sample"{Some(setup::sample(&base)?)}else{native::pick_folder()?};
-                            if let Some(path)=path{send(json!({"op":if op=="output"{"output"}else{"project"},"path":path}));}
+                            if let Some(path)=path{
+                                if op!="output"{latest=None;project=path.clone();agent.project(&project);}
+                                send(json!({"op":if op=="output"{"output"}else{"project"},"path":path}));
+                            }
                         }
                         "run"|"save"|"vscode" if active.is_none()=>{
                             let cfg:Config=serde_json::from_value(msg["cfg"].clone()).context("请填写正确的设置")?;
                             ensure!((1..=128).contains(&cfg.jobs)&&cfg.port>0,"请检查端口和并行任务数");
                             ensure!(cfg.output.is_empty()||Path::new(&cfg.output).is_absolute(),"产物目录需要是绝对路径");
                             let action=msg["action"].as_str().unwrap_or("").to_string();
-                            if test && !(op=="run"&&action=="list"){return Err(anyhow!("测试模式只支持预览"))}
+                            if test && !(op=="run"&&action=="list" || op=="save"){return Err(anyhow!("测试模式不允许启动远端任务"))}
                             if op!="run" || action=="build" { engine::validate_target(&cfg)?; }
+                            ensure!(cfg.project==project,"项目已切换，请重新选择当前项目。");
+                            ensure!(!(cfg.remember_password && cfg.batch),"记住密码与仅密钥登录不能同时使用。");
+                            if op=="save"&&!from_chat && cfg.remember_password{
+                                if !new_password.is_empty(){
+                                    ensure!(!ssh_login::stored(&base)||msg["replaceConfirmed"]==true,"请确认替换本机已保存的密码。");
+                                    ssh_login::save(&base,&cfg,&new_password)?
+                                }
+                                else{ensure!(ssh_login::has(&base,&cfg),"请为当前主机、端口和用户名输入登录密码。");}
+                            }
                             if config.project!=cfg.project||config.output!=cfg.output||config.profile!=cfg.profile||config.kind!=cfg.kind||config.arch!=cfg.arch||config.min_os!=cfg.min_os||config.ios_min!=cfg.ios_min||config.scheme!=cfg.scheme||config.project_file!=cfg.project_file{latest=None;}
                             setup::save(&settings,&cfg)?;
                             config=cfg.clone();
-                            if op=="save"{send(json!({"op":"saved"}));return Ok(());}
+                            if op=="save"{acknowledge();send(json!({"op":"saved","assistant":from_chat,"sshSaved":ssh_login::has(&base,&cfg),"sshStored":ssh_login::stored(&base)}));return Ok(());}
                             if op=="vscode"{let t=setup::open_vscode(&base,&cfg)?;send(json!({"op":"info","text":t}));return Ok(());}
                             ensure!(["doctor","build","list","sync","preview","debug","logs","devices","deploy","siminstall"].contains(&action.as_str()),"未知操作");
+                            acknowledge();
+                            debugging=action=="debug";
                             let p=proxy.clone();let p2=proxy.clone();let token=Arc::new(AtomicBool::new(false));active=Some(token.clone());
                             let mut cfg=cfg;
                             let mut live=None;
@@ -299,7 +371,7 @@ fn launch() -> Result<()> {
                         _=>{}
                     } Ok(())
                 })();
-                if let Err(e)=handle{send(json!({"op":"error","text":format!("{e:#}")}));}
+                if let Err(e)=handle{send(json!({"op":error_op,"text":format!("{e:#}")}));}
             }
             Event::UserEvent(Ui::Fatal) if test=>*flow=ControlFlow::ExitWithCode(8),
             _=>{}

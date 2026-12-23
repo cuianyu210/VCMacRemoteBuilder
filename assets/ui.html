@@ -158,6 +158,7 @@ dialog input:not([type=checkbox]){font:13px var(--mono);height:36px}
 @media(max-height:695px){body{grid-template-rows:58px minmax(0,1fr) 34px}main{padding-top:12px}.options{padding-top:12px;gap:11px}#pick{height:86px}#runbox{padding-top:12px;gap:7px}#vscode{height:23px}.bar{height:46px}}
 @media(max-height:605px){body{grid-template-rows:55px minmax(0,1fr) 12px}footer{display:none!important}#pick{height:62px;gap:1px}#pick svg{display:none}.options{gap:8px;padding:10px 14px}.options label{margin-bottom:3px}#runbox #build,.runtime-actions #installDevice{height:36px}#runbox{gap:6px;padding:9px 13px 6px}.runtime-actions button{height:31px}#kind{height:35px}.seg button{height:26px}.line{min-height:36px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+/* VC_STYLE */
 </style>
 </head><body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -173,7 +174,7 @@ dialog input:not([type=checkbox]){font:13px var(--mono);height:36px}
 </svg>
 <header>
 <div class="logo"><svg viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></svg></div>
-<div class="identity"><div class="brand"><span>VC</span>MacRemoteBuilder</div><div class="credit">/ V.Chord.Yu</div></div>
+<div class="identity"><div class="brand"><span>VC</span>MacRemoteBuilder</div><div class="credit">/ V.Chord.Yu  ·  BETA 1</div></div>
 <div class="gap"></div>
 <div class="row server"><svg><use href="#monitor"/></svg><div><div id="hostline">Mac</div><div id="connection">尚未检查</div></div></div>
 <button id="doctor" data-lock><svg><use href="#plug"/></svg>检查连接</button>
@@ -204,29 +205,40 @@ dialog input:not([type=checkbox]){font:13px var(--mono);height:36px}
 <p id="runtimeHint">Mac 桌面运行；调试使用 Debug 配置。</p>
 <button id="vscode" data-lock><svg viewBox="0 0 24 24"><path d="M17 3 3 15l2.5 3L17 9v8L5.5 6 3 9l14 12 4-2V5z" stroke-width="2" /></svg>用 VS Code 打开</button></div>
 </section>
-<section class="console panel" id="console"><div class="row bar"><svg><use href="#terminal"/></svg><button class="text panel-tab" id="logTab" role="tab" aria-selected="true">终端</button><button class="text panel-tab" id="debugTab" role="tab" aria-selected="false">调试现场</button><div class="gap"></div>
-<button class="text" title="复制日志" id="copy"><svg><use href="#icon-copy"/></svg>复制</button>
-<button class="text" title="清空日志" id="clear"><svg><use href="#trash"/></svg>清空</button></div>
+<section class="console panel" id="console"><div class="row bar">
+<span class="buddy" id="smallVC" aria-hidden="true"></span>
+<button class="text panel-tab" id="chatTab" role="tab" aria-selected="true">对话</button>
+<button class="text panel-tab" id="logTab" role="tab" aria-selected="false">终端</button>
+<button class="text panel-tab" id="debugTab" role="tab" aria-selected="false">调试现场</button>
+<div class="gap"></div><div class="row" id="chatIcons">
+<button class="text" title="历史记录" aria-label="历史记录" id="pastButton"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 5v5h5M12 7v5l4 2"/></svg><span>历史</span></button>
+<button class="text" title="新对话" aria-label="新对话" id="newChat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<button hidden class="text" title="复制日志" id="copy"><svg><use href="#icon-copy"/></svg>复制</button>
+<button hidden class="text" title="清空日志" id="clear"><svg><use href="#trash"/></svg>清空</button></div>
 <div id="strip"></div>
-<div class="screen" id="outputView">
-<div id="blank">
-<svg class="sigil" viewBox="0 0 280 165" aria-hidden="true">
-<defs>
-<linearGradient id="glass" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#153423"/><stop offset="1" stop-color="#0a1610"/></linearGradient>
-<linearGradient id="signal"><stop stop-color="#31563b" stop-opacity="0"/><stop offset=".35" stop-color="#57bd71"/><stop offset=".72" stop-color="#57bd71"/><stop offset="1" stop-color="#31563b" stop-opacity="0"/></linearGradient>
-<filter id="beam" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.8"/></filter>
-</defs>
-<g stroke="url(#signal)" stroke-width="1.1" opacity=".62"><path d="M3 83h274M16 100h53l18-18h106l18-18h53M16 65h48l18 18h116l18 18h48"/></g>
-<g stroke="#579f66" opacity=".6" stroke-width="1.3"><path d="M60 47V32h15m130 0h15v15M60 119v15h15m130 0h15v-15"/></g>
-<g fill="#14261b" stroke="#3c774b" stroke-width="1.2"><rect x="85" y="49" width="120" height="81" rx="9" opacity=".65"/><rect x="80" y="43" width="120" height="81" rx="9"/></g>
-<rect x="75" y="37" width="120" height="81" rx="9" stroke="#6eed85" fill="url(#glass)" stroke-width="1.6"/>
-<path d="M76 55h118" stroke="#376847" stroke-width="1"/>
-<g stroke="none" fill="#76ff90"><circle cx="87" cy="46" r="2.2"/><circle cx="95" cy="46" r="2.2" opacity=".6"/><circle cx="103" cy="46" r="2.2" opacity=".3"/></g>
-<path d="m114 74 14 12-14 12m23 0h17" stroke="#76ff90" stroke-width="7" filter="url(#beam)" opacity=".35"/>
-<path d="m114 74 14 12-14 12" stroke="#76ff90" stroke-width="4.5"/><path class="cursor" d="M137 98h17" stroke="#76ff90" stroke-width="4.5"/>
-</svg>
-<strong id="hintTitle">等待构建</strong><p id="hint">选择一个项目，或载入示例。</p>
+<div id="conversation">
+  <div id="transcript" aria-live="polite" aria-relevant="additions">
+    <div id="greeting">
+     <div id="mascot" class="buddy" aria-hidden="true"></div>
+     <h2 id="greetTitle">嗨，我是 <em>VC</em>。</h2>
+     <p id="greetTip">想打个包，还是一起看看哪里出了错？</p>
+     <div class="examples"><button data-prompt="帮我检查 Mac 连接">检查连接</button><button data-prompt="帮我打一个 ARM64 的 Mac 安装包，最低支持 macOS 13">打个 ARM64 包</button><button data-prompt="怎么安装到 iOS 模拟器？">怎么装到模拟器？</button></div>
+    </div>
+  </div>
+  <div id="draftBox">
+    <div id="attachmentLine" hidden><button id="attachment" class="text"></button><button id="dropAttachment" class="text" title="移除附件">×</button></div>
+    <textarea id="draft" spellcheck="false" rows="1" maxlength="4000" placeholder="告诉我你想做什么…" aria-label="给 VC 发消息"></textarea>
+    <div class="row composeBar">
+      <button class="text" id="modelMenu" title="AI 接入设置"><span id="modelName">接入 AI</span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+      <button class="text" id="clip" title="只附上自己选择的报错片段"><svg viewBox="0 0 24 24"><path d="M21 11 12 20a6 6 0 0 1-8-8l9-9a4 4 0 1 1 6 6l-9 9a2 2 0 1 1-3-3l8-8"/></svg>附错误</button>
+      <div class="gap"></div>
+      <span id="inputHint">Enter 发送</span><button id="chatSend" aria-label="发送" title="发送 (Enter)"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    </div>
+  </div>
 </div>
+
+<div class="screen" id="outputView" hidden>
+<div id="blank"><svg class="sigil" viewBox="0 0 205 84"><path d="m75 26 18 16-18 16m29 0h25" stroke-width="5"/></svg><strong id="hintTitle">等待任务</strong><p id="hint">启动任务后，日志会显示在这里。</p></div>
 <pre id="log" hidden></pre>
 </div>
 <div id="debugView" hidden>
@@ -242,16 +254,21 @@ dialog input:not([type=checkbox]){font:13px var(--mono);height:36px}
 <footer class="row"><svg><use href="#icon-sync"/></svg><span id="summary">构建前增量同步 · 成功后自动取回</span><div class="gap"></div><kbd>Ctrl + Shift + B</kbd><span>构建与打包</span></footer>
 <dialog id="modal">
 <form id="form">
-<div class="row"><h2>构建设置</h2><div class="gap"></div><button id="close" type="button" title="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+<div class="row"><h2>构建设置</h2><button class="text" id="aiEntry" type="button">AI 助手设置</button><div class="gap"></div><button id="close" type="button" title="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
 <div class="row"><div class="gap"><label for="host">SSH 主机</label><input id="host" required pattern="[A-Za-z0-9._\-]+"></div><div style="width:90px"><label for="port">端口</label><input id="port" type="number" min="1" max="65535" required></div>
 <div style="width:138px"><label for="user">Mac 用户名</label><input id="user" required pattern="[A-Za-z0-9._\-]+"></div></div>
 <div><label for="devkit">DevKit 目录（相对于 Mac 用户主目录）</label><input id="devkit" required></div>
 <div><label for="output">Windows 产物目录</label><div class="row"><input id="output" placeholder="默认存放在本地应用数据目录"><button type="button" id="chooseOutput">浏览</button></div></div>
 <div class="form-section" id="xcodeSettings"><h3>Xcode 项目</h3><div><label for="projectFile">工程或工作区路径（相对于项目目录）</label><input id="projectFile" placeholder="留空查找 .xcworkspace / .xcodeproj" autocomplete="off"></div><div id="exportBox"><label for="exportPlist">IPA 导出配置（相对于项目目录）</label><input id="exportPlist" placeholder="ExportOptions.plist" autocomplete="off"><p class="hint">签名 IPA 需要项目的签名团队、证书及匹配的导出配置；程序不会创建或替换签名身份。</p></div><p class="hint" id="xcodeRequirements">Mac 需要完整 Xcode，并已完成许可与首次启动设置。仅有 Command Line Tools 不能完成 Xcode 应用打包。</p></div>
 <div class="row"><div class="gap"><label for="artifacts">指定产物（留空自动识别）</label><input id="artifacts" placeholder="如 bin/demo; lib/libdemo.a"></div><div style="width:110px"><label for="jobs">并行任务数</label><input id="jobs" type="number" min="1" max="128" required></div></div>
-<div><label class="row" id="keyline"><input type="checkbox" id="batch">仅使用已配置的密钥，不弹出登录窗口</label>
-<p class="hint">默认由 Windows OpenSSH 提示登录，VCMacRemoteBuilder 不保存密码。<br>新主机请先点「检查连接」并核对指纹。</p></div>
-<div class="row"><button type="button" class="text" id="defaults">恢复默认设置</button><div class="gap"></div><button type="submit" class="primary">保存设置</button></div>
+<div id="loginChoice" class="form-section">
+  <div class="row"><h3>Mac 登录</h3><div class="gap"></div><button class="text" type="button" id="forgetPass">忘记已存密码</button></div>
+  <select id="sshMode" aria-label="登录方式"><option value="ask">每次由 OpenSSH 提示登录</option><option value="saved">记住密码 · 本机加密</option><option value="key">仅使用现有 SSH 密钥</option></select>
+  <div id="passwordBox" hidden><label for="sshSecret">Mac 登录密码</label><input id="sshSecret" autocomplete="new-password" type="password" maxlength="1024" placeholder="输入对应 Mac 账户的密码"><p class="hint">只保存一份，绑定当前主机、端口和用户名。首次连接请先用交互方式核对指纹。此模式不处理二次验证。</p></div>
+  <p class="hint" id="passwordNote"></p>
+</div>
+
+<div class="row"><button type="button" class="text" id="defaults">恢复默认设置</button><div class="gap"></div><button type="submit" class="primary" id="saveSettings">保存设置</button></div>
 </form></dialog>
 <dialog id="deviceModal" aria-labelledby="deviceTitle">
 <div class="device-content">
@@ -275,11 +292,13 @@ dialog input:not([type=checkbox]){font:13px var(--mono);height:36px}
 <div class="device-actions"><button id="rejectInstall">不安装</button><button class="primary" id="confirmInstall">确认安装</button></div>
 </section>
 </div></dialog>
+<!-- VC_SETTINGS -->
+<!-- VC_DIALOGS -->
 <div id="toast" hidden></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),post=(op,data={})=>window.ipc.postMessage(JSON.stringify({op,...data}));
-let cfg,active='',start=0,timer,test=false,toastId,raw='',pendingSample=false,debugPhase='idle',pane='output',gracefulTimer,forceCancelReady=false,debugStopPending=false;
+let cfg,active='',start=0,timer,test=false,toastId,raw='',pendingSample=false,debugPhase='idle',pane='chat',gracefulTimer,forceCancelReady=false,debugStopPending=false;
 let devices=[],deviceIndex=-1,devicePhase='idle',installDecisionSent=false,deviceInstalled=false,deviceRequestedLaunch=true,installedStatus='',installMode='simulator',devicePrivacyIds=[];
 const labels={doctor:'检查连接',list:'上传清单',sync:'同步源码',build:'构建与打包',preview:'预览应用',debug:'源码调试',logs:'运行日志',devices:'刷新实体设备',deploy:'真机安装',siminstall:'安装到模拟器'};
 const modes={
@@ -357,9 +376,9 @@ function prepareDeviceInstall(){
  if(installMode==='simulator'){
    if(!cfg.project||!mode().xcode)return toast('请先选择要构建的 Xcode 项目。');
    deviceRequestedLaunch=$('deviceLaunch').checked;devicePhase='simrunning';deviceInstalled=false;installedStatus='';installDecisionSent=false;
-   clearLog();showPane('output');lock('siminstall');status('正在构建并安装到 iOS 模拟器','busy');
+   clearLog();showPane('chat');lock('siminstall');status('正在构建并安装到 iOS 模拟器','busy');
    append('› 安装到 iOS 模拟器：独立 Simulator Debug 构建，不使用真机或 IPA。\n','info');
-   if(!cfg.batch)append('如需登录，请在 OpenSSH 窗口中输入密码。\n','info');
+   if(!cfg.batch&&!cfg.remember_password)append('如需登录，请在 OpenSSH 窗口中输入密码。\n','info');
    $('deviceModal').close();post('run',{cfg,action:'siminstall',device:{launch:deviceRequestedLaunch}});return;
  }
  const d=selectedDevice();if(!d)return toast('请手动选择一台可用的实体设备。');
@@ -372,7 +391,7 @@ function prepareDeviceInstall(){
  deviceNotice('正在构建签名 Debug 应用并检查设备。尚未安装；完成后还需要你确认。');
  clearLog();showPane('output');lock('deploy');status('准备真机安装 · 等待签名构建','busy');
  append('› 真机安装：先构建并核对签名，再确认安装。\n','info');
- if(!cfg.batch)append('如需登录，请在 OpenSSH 窗口中输入密码。\n','info');
+ if(!cfg.batch&&!cfg.remember_password)append('如需登录，请在 OpenSSH 窗口中输入密码。\n','info');
  post('run',{cfg,action:'deploy',device:{id:d.id,team,bundle,launch:deviceRequestedLaunch,provision:$('deviceProvision').checked}});
 }
 function deviceEvent(data){
@@ -408,7 +427,7 @@ function deviceEvent(data){
  }
 }
 function showPane(name){
- pane=name;$('outputView').hidden=name!=='output';$('debugView').hidden=name!=='debug';
+ pane=name;chatPane(name);$('outputView').hidden=name!=='output';$('debugView').hidden=name!=='debug';
  $('logTab').setAttribute('aria-selected',name==='output');$('debugTab').setAttribute('aria-selected',name==='debug');
 }
 function updateDebugger(){
@@ -478,13 +497,14 @@ function debugEvent(data){
  updateDebugger();
 }
 function lock(a){
+ if(a&&!active)taskStart(a);
  active=a; document.querySelectorAll('[data-lock]').forEach(x=>x.disabled=!!a);
  if(!a){clearTimeout(gracefulTimer);forceCancelReady=false;debugStopPending=false;$('dbgForceStop').hidden=true;}
  $('build').classList.toggle('stop',!!a);$('build').disabled=false;
- $('play').style.display=a?'none':'block';$('buildtext').textContent=a?(a==='debug'?'结束调试':'取消任务'):idleButton();updateDebugger();updateDeviceControls();
+ $('play').style.display=a?'none':'block';$('buildtext').textContent=a?(a==='debug'?'结束调试':'取消任务'):idleButton();updateDebugger();updateDeviceControls();paintChat();
  clearInterval(timer);if(a){start=performance.now();elapsed(0);timer=setInterval(()=>elapsed((performance.now()-start)/1000),200)}
 }
-function clearLog(){raw='';$('log').replaceChildren();$('log').hidden=true;$('blank').hidden=false}
+function clearLog(){vc.task?.fullLog?.remove();raw='';$('log').replaceChildren();$('log').hidden=true;$('blank').hidden=false}
 function append(text,tone){
  if(!text)return;
  text=maskDeviceText(text).replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'').replace(/\r\n?/g,'\n').replaceAll('\\\\?\\','');
@@ -496,6 +516,7 @@ function append(text,tone){
  const n=document.createElement('span');n.className=tone||(/error:|failed:|fatal:|permission denied|connection refused/i.test(text)?'err':/^\[(完成|成功|产物|同步完成)\]/.test(text)?'ok':/^\[|^\$/.test(text)?'info':'');
  n.textContent=text;l.appendChild(n)}
  if(bottom)l.scrollTop=l.scrollHeight;
+ taskLog(text);
 }
 function render(){
  $('hostline').textContent=cfg.user+'@'+cfg.host+':'+cfg.port;$('hostline').title=$('hostline').textContent;
@@ -544,21 +565,21 @@ $('arch').onchange=target;$('minos').oninput=target;
 $('minos').onblur=()=>{if(target())$('minos').value=cfg.min_os};
 $('iosmin').oninput=target;$('iosmin').onblur=()=>{if(target())$('iosmin').value=cfg.ios_min};$('scheme').oninput=target;
 function run(a){
- if(active||!cfg)return;
+ if(active||!cfg||vc.plan||vc.saving)return;
  if(['preview','debug','logs'].includes(a)&&!mode().xcode){toast('预览、调试和运行日志仅支持 Xcode 应用。');return}
  if(a!=='doctor'&&!target()){$('advanced').open=true;$(mode().ios?'iosmin':'minos').focus();return}
  if(a!=='doctor'&&!cfg.project){toast('请先选择项目文件夹，也可以载入示例。');return}
  if(a==='debug'){try{breakpoint()}catch(e){showPane('debug');toast(e.message);return}}
- clearLog();clearDebugger();if(a==='debug'){debugPhase='starting';showPane('debug')}else showPane('output');lock(a);status(labels[a]+'中','busy');append('› '+labels[a]+'\n','info');
+ clearLog();clearDebugger();if(a==='debug'){debugPhase='starting';showPane('debug')}else showPane('chat');lock(a);status(labels[a]+'中','busy');append('› '+labels[a]+'\n','info');
  if(['preview','debug','logs'].includes(a))append(mode().ios?'[运行目标] iOS 模拟器 · 独立 Debug 构建；不会安装到真机或导出 IPA。\n':'[运行目标] Mac 桌面 · 独立 Debug 构建。\n','info');
  if(['preview','debug','logs'].includes(a)&&mode().ios)$('summary').textContent='iOS 模拟器 · Debug · 不使用真机，不执行 IPA 导出';
  if(a!=='list'){
    if(a==='doctor')connect('正在检查','checking');
-   if(!cfg.batch)append('如需登录，请在 OpenSSH 窗口中输入密码。\n');
+   if(!cfg.batch&&!cfg.remember_password)append('如需登录，请在 OpenSSH 窗口中输入密码。\n');
  }
  post('run',{cfg,action:a})
 }
-function fill(c){for(const k of ['host','user','port','devkit','jobs','output'])$(k).value=c[k];$('artifacts').value=c.artifacts.join('; ');$('batch').checked=c.batch;$('projectFile').value=c.project_file??'';$('exportPlist').value=c.export_plist??'ExportOptions.plist';modeUI()}
+function fill(c){for(const k of ['host','user','port','devkit','jobs','output'])$(k).value=c[k];$('artifacts').value=c.artifacts.join('; ');sshFill(c);$('projectFile').value=c.project_file??'';$('exportPlist').value=c.export_plist??'ExportOptions.plist';modeUI()}
 $('pick').onclick=()=>post('choose');
 $('sample').onclick=()=>{pendingSample=true;post('sample')};
 $('outputs').onclick=()=>post('results');
@@ -566,14 +587,7 @@ $('vscode').onclick=()=>{if(!target())return $(mode().ios?'iosmin':'minos').focu
 $('settings').onclick=()=>{fill(cfg);$('modal').showModal()};
 $('chooseOutput').onclick=()=>post('output');$('close').onclick=()=>$('modal').close();
 $('defaults').onclick=()=>fill({host:'127.0.0.1',port:2222,user:'builder',devkit:'DevKit',batch:false,output:'',artifacts:[],jobs:6,project_file:'',export_plist:'ExportOptions.plist'});
-$('form').onsubmit=e=>{
- e.preventDefault();
- for(const k of ['host','user','devkit','output'])cfg[k]=$(k).value.trim();
- for(const k of ['port','jobs'])cfg[k]=Number($(k).value);
- cfg.artifacts=$('artifacts').value.split(/[;；]/).map(x=>x.trim()).filter(Boolean);cfg.batch=$('batch').checked;
- cfg.project_file=$('projectFile').value.trim();cfg.export_plist=$('exportPlist').value.trim()||'ExportOptions.plist';
- render();connect('尚未检查');post('save',{cfg})
-};
+$('form').onsubmit=e=>{e.preventDefault();generalSave()};
 $('kind').onchange=e=>{cfg.kind=e.target.value;modeUI();target()};
 for(const id of ['Debug','Release'])$(id).onclick=()=>{cfg.profile=id;render()};
 for(const a of ['list','doctor','sync'])$(a).onclick=()=>run(a);
@@ -604,16 +618,36 @@ $('copy').onclick=async()=>{if(!raw)return toast('暂无日志');try{await navig
 }};
 $('clear').onclick=clearLog;
 window.addEventListener('keydown',e=>{
- if(active==='debug'&&!$('modal').open&&!$('deviceModal').open){
+ if(active==='debug'&&!document.querySelector('dialog[open]')&&e.target.tagName!=='TEXTAREA'){
    const b=({F5:'dbgContinue',F10:'dbgNext',F11:e.shiftKey?'dbgOut':'dbgStep'})[e.code];
    if(b){e.preventDefault();if(!e.repeat&&!$(b).disabled)$(b).click();return;}
  }
- if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!$('modal').open&&!$('deviceModal').open){e.preventDefault();run('build')}});
+ if(e.ctrlKey&&e.shiftKey&&e.code==='KeyB'&&!vc.plan&&!vc.busy&&!e.repeat&&!document.querySelector('dialog[open]')&&e.target.tagName!=='TEXTAREA'){e.preventDefault();run('build')}});
+/* VC_SETTINGS_JS */
+/* VC_CHAT_JS */
 window.receive=m=>{
+ if(m.op.startsWith('ai')){
+    chatEvent(m);
+    if(test&&m.op==='aiAnswer'&&vc.selfCheck!==undefined){
+      if(vc.rehearsal)return post('verified',{ok:false});
+      vc.selfCheck=vc.selfCheck&&!!m.text&&!active&&!vc.plan;
+      $('draft').value='帮我打个 Intel DMG';submitChat()
+    }else if(test&&m.op==='aiPlan'&&vc.selfCheck!==undefined){
+      const changed=$('arch').value==='x86_64'&&!!vc.plan&&$('build').disabled;
+      if(vc.rehearsal==='settings'){
+        if(!changed||m.action!=='settings')return post('verified',{ok:false});
+        commitPlan(true);commitPlan(true);return
+      }
+      discardPlan('撤销测试');
+      vc.selfCheck=!!(vc.selfCheck&&changed&&$('arch').value==='arm64'&&!active&&!vc.plan&&!$('build').disabled);
+      vc.rehearsal='settings';$('draft').value='改为 Intel';submitChat();
+    }else if(test&&m.op==='aiError'){post('verified',{ok:false})}
+    return;
+ }
  switch(m.op){
- case 'init':cfg=normalize(m.cfg);test=m.test;render();if(test)$('sample').click();break;
+ case 'init':cfg=normalize(m.cfg);test=m.test;vc.authStored=!!m.sshStored;vc.authSaved=m.sshSaved;vc.authBound=m.sshSaved?sshBound(cfg):'';render();paintChat();if(test)$('sample').click();break;
  case 'project':{
- const sample=pendingSample;pendingSample=false;
+ const sample=pendingSample;pendingSample=false;if(m.path!==cfg.project){resetConversation();showPane('chat')}
  if(cfg.project!==m.path||sample){cfg.project=m.path;cfg.artifacts=[];cfg.break_file='';cfg.break_line=0;clearLog();clearDebugger();$('time').textContent='';status('就绪')}
  if(sample){cfg.kind='macapp';cfg.profile='Release';cfg.scheme='';cfg.project_file='';cfg.ios_min='';cfg.export_plist='ExportOptions.plist'}
  render();if(test){
@@ -621,9 +655,33 @@ window.receive=m=>{
     $('minos').value='13';if(!target()||cfg.min_os!=='13.0')return post('verified',{ok:false});$('list').click()
  }break;}
  case 'output':$('output').value=m.path;break;
- case 'saved':$('modal').close();toast('设置已保存');break;
- case 'info':append(m.text,'info');break;
- case 'error':pendingSample=false;if(['devices','deploy','siminstall'].includes(active)){devicePhase='error';deviceNotice(m.text,'bad')};if(active&&active!=='debug')lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
+ case 'saved':
+ settingsSaved(m);
+ if(test&&vc.rehearsal){
+   if(vc.rehearsal==='settings'){
+     if(!m.assistant||!vc.restore||cfg.arch!=='x86_64'||active)return post('verified',{ok:false});
+     vc.rehearsal='restore';vc.restore.button.click()
+   }else if(vc.rehearsal==='restore'){
+     vc.selfCheck=vc.selfCheck&&cfg.arch==='arm64'&&!vc.restore&&!active;
+     vc.rehearsal='password';$('settings').click();$('sshMode').value='saved';sshUi(true);
+     $('sshSecret').value='offline-fixture-only';generalSave()
+   }else if(vc.rehearsal==='password'){
+     $('settings').click();
+     vc.selfCheck=vc.selfCheck&&vc.authStored&&matchLogin()&&cfg.remember_password&&$('sshSecret').value===''&&!JSON.stringify(cfg).includes('offline-fixture-only');
+     $('port').value='2022';sshUi(true);vc.selfCheck=vc.selfCheck&&!matchLogin();
+     $('forgetPass').click();vc.selfCheck=vc.selfCheck&&$('forgetPass').dataset.arm==='yes';
+     $('forgetPass').click()
+   }
+ }
+ break;
+ case 'forgotPassword':
+ vc.authStored=vc.authSaved=false;vc.authBound='';cfg.remember_password=false;if($('sshMode').value==='saved')$('sshMode').value='ask';sshUi(true);$('passwordNote').textContent='已清除本机保存的登录密码。';
+ if(test)post('verified',{ok:!!(vc.selfCheck&&!active&&!vc.plan&&$('passwordBox').hidden&&$('forgetPass').hidden)});
+ break;
+ case 'info':say(m.text,'author','ok','工作台');showPane('chat');break;
+ case 'error':
+ if(vc.saving){vc.saving=null;if(vc.restore)vc.restore.button.disabled=false;paintChat();$('passwordNote').textContent=m.text;toast(m.text);break}
+ pendingSample=false;taskEnd({ok:false,action:active,error:m.text});if(['devices','deploy','siminstall'].includes(active)){devicePhase='error';deviceNotice(m.text,'bad')};if(active)lock('');append(m.text+'\n','err');status('未完成','bad');if($('modal').open)$('modal').close();toast(m.text);break;
  case 'debugEvent':debugEvent(m.data);break;
  case 'deviceEvent':deviceEvent(m.data);break;
  case 'log':append(m.text);if(m.text.includes('[增量]')){connect('已通过 SSH 验证','good');status('同步源码中','busy')}
@@ -631,9 +689,10 @@ window.receive=m=>{
  if(m.text.includes('[预览]'))status(mode().ios?'iOS 模拟器启动中':'Mac 应用启动中','busy');
  if(m.text.includes('[回传]'))status('取回产物中','busy');break;
  case 'done':
+ taskEnd(m);
  if(m.action==='debug')debugPhase=m.ok||m.cancelled?'exited':'error';
  lock('');elapsed(m.seconds);target();
- if(m.ok){
+ if(m.ok&&!m.cancelled){
  status(m.action==='preview'?'预览任务完成，请查看 Mac':m.action==='debug'?'调试会话已结束':m.action==='logs'?'运行日志任务已结束':m.action==='build'?(mode().xcode?'构建完成，已取回应用包':'编译成功，已取回产物'):labels[m.action]+'完成','good');
  if(m.action!=='list')connect(m.action==='doctor'?'连接检查通过':'已验证连接','good');
  if(m.dir&&m.action!=='debug')$('outputs').title=m.dir;
@@ -641,17 +700,19 @@ window.receive=m=>{
  status(m.cancelled?'已取消':labels[m.action]+'失败','bad');
  if(m.action==='doctor'||/host key verification|permission denied|connection refused/i.test(raw))connect(m.cancelled?'未检查':'检查未通过','bad');
  append('\n'+(m.cancelled?'任务已取消。':m.error)+'\n','err');
- if(/host key verification/i.test(raw))append('请先点「检查连接」并核对主机指纹。\n','info');
+ if(/host key verification/i.test(raw))append('请先在「设置 → Mac 登录」选交互方式，再点「检查连接」核对主机指纹。\n','info');
  if(/permission denied/i.test(raw))append('请检查 SSH 登录方式、用户名或远程登录权限。\n','info');
  }
  if(test){
-   let ok=m.ok&&raw.includes('合计')&&raw.includes('arm64')&&$('kind').value==='macapp'&&cfg.profile==='Release'&&cfg.scheme===''&&cfg.project_file===''&&$('build').disabled===false&&$('runtimeActions').hidden===false&&$('dbgStep').disabled===true&&cfg.break_line===0&&m.action==='list';
+   let ok=!!vc.task?.done&&$('conversation')&&!$('conversation').hidden&&$('chatSend')&&$('aiModal')&&$('sshMode')&&document.querySelector('.receipt')&&m.ok&&raw.includes('合计')&&raw.includes('arm64')&&$('kind').value==='macapp'&&cfg.profile==='Release'&&cfg.scheme===''&&cfg.project_file===''&&$('build').disabled===false&&$('runtimeActions').hidden===false&&$('dbgStep').disabled===true&&cfg.break_line===0&&m.action==='list';
    $('installDevice').click();
    ok=ok&&$('deviceModal').open&&installMode==='simulator'&&!$('prepareInstall').disabled;
    $('installPhysicalTab').click();
    ok=ok&&installMode==='physical'&&$('prepareInstall').disabled&&!$('deviceProvision').checked;
    $('deviceCancel').click();
-   post('verified',{ok:ok&&!$('deviceModal').open});
+   ok=!!ok&&!$('deviceModal').open;
+   $('draft').value='怎么打包？';submitChat();vc.selfCheck=ok;
+
  }
  if(['devices','deploy','siminstall'].includes(m.action)){
    if(deviceInstalled){status(installedStatus,'good')}

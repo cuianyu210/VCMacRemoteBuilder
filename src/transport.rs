@@ -6,6 +6,21 @@ use std::{os::windows::process::CommandExt, path::PathBuf};
 fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
+fn isolate_askpass(command: &mut Command) {
+    // An unrelated launcher must not choose a helper or inject a capability.
+    // SSH_AUTH_SOCK is intentionally retained for the user's key-only mode.
+    for key in [
+        "VCMRB_SSH_ASKPASS",
+        "VCMRB_SSH_PIPE",
+        "VCMRB_SSH_NONCE",
+        "SSH_ASKPASS",
+        "SSH_ASKPASS_REQUIRE",
+        "SSH_ASKPASS_PROMPT",
+        "DISPLAY",
+    ] {
+        command.env_remove(key);
+    }
+}
 fn remote(cfg: &Config, bootstrap: Option<&str>) -> String {
     let mut s = r#"umask 077
 cd "$HOME" || exit 70
@@ -53,6 +68,7 @@ pub fn spawn(cfg: &Config, bootstrap: Option<&str>) -> Result<Child> {
         "未找到 Windows OpenSSH 客户端，请从 Windows 可选功能安装。"
     );
     let mut c = Command::new(ssh);
+    isolate_askpass(&mut c);
     c.args([
         "-F",
         "none",
@@ -77,6 +93,23 @@ pub fn spawn(cfg: &Config, bootstrap: Option<&str>) -> Result<Child> {
     if cfg.batch {
         c.args(["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes"]);
         c.creation_flags(0x0800_0000); // No console: key-only.
+    } else if cfg.remember_password {
+        // The private askpass broker only answers a password prompt from this
+        // exact OpenSSH child, after strict known-host verification succeeds.
+        c.args([
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "BatchMode=no",
+            "-o",
+            "PreferredAuthentications=password",
+            "-o",
+            "PasswordAuthentication=yes",
+            "-o",
+            "PubkeyAuthentication=no",
+            "-o",
+            "KbdInteractiveAuthentication=no",
+        ]);
     } else {
         c.args([
             "-o",
@@ -95,9 +128,12 @@ pub fn spawn(cfg: &Config, bootstrap: Option<&str>) -> Result<Child> {
         .arg(remote(cfg, bootstrap))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("未能启动系统 OpenSSH")
+        .stderr(Stdio::piped());
+    if cfg.remember_password && !cfg.batch {
+        crate::ssh_login::spawn(c, cfg)
+    } else {
+        c.spawn().context("未能启动系统 OpenSSH")
+    }
 }
 #[cfg(test)]
 pub fn spawn(_cfg: &Config, bootstrap: Option<&str>) -> Result<Child> {
@@ -119,4 +155,23 @@ fn quote_devkit_command() {
     assert!(cmd.starts_with("/bin/zsh -f -c 'umask 077"));
     assert!(cmd.contains("DevKit"));
     assert!(cmd.contains("exec node -e "));
+}
+#[cfg(test)]
+#[test]
+fn inherited_askpass_settings_are_cleared_without_starting_a_process() {
+    let mut command = Command::new("this-program-is-never-launched");
+    isolate_askpass(&mut command);
+    let env: std::collections::BTreeMap<_, _> = command.get_envs().collect();
+    for key in [
+        "VCMRB_SSH_ASKPASS",
+        "VCMRB_SSH_PIPE",
+        "VCMRB_SSH_NONCE",
+        "SSH_ASKPASS",
+        "SSH_ASKPASS_REQUIRE",
+        "SSH_ASKPASS_PROMPT",
+        "DISPLAY",
+    ] {
+        assert_eq!(env.get(std::ffi::OsStr::new(key)), Some(&None));
+    }
+    assert!(!env.contains_key(std::ffi::OsStr::new("SSH_AUTH_SOCK")));
 }

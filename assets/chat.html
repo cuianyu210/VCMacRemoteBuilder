@@ -1,0 +1,13 @@
+<dialog id="past"><div class="chatSheet">
+  <div class="row"><h2>历史对话</h2><div class="gap"></div><button class="text" id="pastClose">关闭</button></div>
+  <p class="hint">仅显示当前项目和接口的最近 30 次对话，保存在本机。打开只会恢复文字，不会重复执行操作。</p>
+  <div id="pastList"></div>
+  <div class="row"><button id="pastPurge" class="text danger">清空当前历史</button><div class="gap"></div><button id="pastNew">新对话</button></div>
+</div></dialog>
+<dialog id="clipDialog"><div class="chatSheet">
+  <div class="row"><h2>选几行报错给 VC</h2><div class="gap"></div><button class="text" id="clipClose">关闭</button></div>
+  <p class="hint" id="clipSite"></p>
+  <div id="clipList"></div>
+  <p class="hint">已尝试隐藏路径、身份和凭据，仍请逐行核对。只有勾选的内容随下一条问题发送，不会保存附件。</p>
+  <div class="row"><button class="text" id="clipNone">移除附件</button><div class="gap"></div><button class="primary" id="clipAccept">附到下一条消息</button></div>
+</div></dialog>

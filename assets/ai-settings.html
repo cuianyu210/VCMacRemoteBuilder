@@ -1,0 +1,25 @@
+<dialog id="aiModal" aria-labelledby="aiSettingsTitle">
+  <form id="aiSettingsForm" novalidate>
+    <div class="row">
+      <div class="gap"><h2 id="aiSettingsTitle">给 VC 接上模型</h2><p class="hint">只保存一份配置，以后随时可以换站。</p></div>
+      <button type="button" class="text" id="aiSettingsClose" aria-label="关闭 AI 设置">关闭</button>
+    </div>
+    <div class="row">
+      <div class="gap"><label for="aiProvider">提供商预设</label><select id="aiProvider"><option value="openai">OpenAI</option><option value="claude">Claude</option><option value="deepseek">DeepSeek</option><option value="doubao">豆包 / 火山方舟</option><option value="custom">自定义中转站</option></select></div>
+      <div class="gap"><label for="aiProtocol">接口协议</label><select id="aiProtocol"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="messages">Anthropic Messages</option></select></div>
+    </div>
+    <div><label for="aiBase">API 地址</label><input id="aiBase" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-relay.example/v1" maxlength="2048"><p class="hint">填 Base URL 或完整接口地址。中转站用什么协议，就选什么协议；不靠 Key 猜厂商。</p></div>
+    <div><label for="aiModel">模型 ID</label><input id="aiModel" autocomplete="off" spellcheck="false" placeholder="填写该站点支持的模型 ID" maxlength="256"></div>
+    <div><label for="aiKey">API Key</label><input id="aiKey" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" placeholder="输入 Key，不会在对话或日志中显示" maxlength="4096"><p class="hint" id="aiKeyHint">只交给你配置的接口，使用 Windows 当前用户加密保存在本机。</p></div>
+    <p class="hint" id="aiTrustHint">仅连接你信任的服务。远程地址必须使用 HTTPS，本机回环网关可用 HTTP；不会跟随接口重定向。</p>
+    <p class="hint">测试会发送一条短请求，可能消耗 Token 或额度。保存配置本身不会请求模型。</p>
+    <p id="aiSettingsStatus" class="hint" role="status" aria-live="polite">填好后可以先测一下连接。</p>
+    <div class="row">
+      <button type="button" class="text" id="aiClearProfile">清除配置</button>
+      <span class="gap"></span>
+      <button type="button" id="aiTestCancel" hidden>停止测试</button>
+      <button type="button" id="aiTestProfile">测试连接</button>
+      <button type="submit" class="primary" id="aiSaveProfile">保存</button>
+    </div>
+  </form>
+</dialog>

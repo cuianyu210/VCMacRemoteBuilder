@@ -109,20 +109,40 @@ jobs:
           cat > notes.md <<'NOTES'
           ## VCMacRemoteBuilder · V.Chord.Yu
           Use **VCMacRemoteBuilder.exe** on Windows to build projects on your Mac over SSH.
-          The new dark terminal layout keeps build and install actions visible and folds away advanced settings.
-          Install a Debug build on a dedicated iOS Simulator, or confirm deployment to a paired development device.
-          Includes macOS APP + DMG, signed iOS IPA export, an unsigned device build check,
-          macOS and iOS Simulator preview, startup logs and LLDB source stepping. Also supports CMake, Ninja, Cargo and VS Code.
-          Signing requires the appropriate project configuration and an Apple signing identity on your Mac.
+          **v1.5.0-beta.1 is a testing prerelease, not the latest stable version.**
+          New in this beta: a conversation-first workspace with the original green pixel companion VC;
+          one editable model/relay profile for OpenAI-compatible, Responses and Anthropic Messages APIs;
+          streaming replies and encrypted, project-and-endpoint-isolated conversation history.
+          Local, allowlisted actions show a preview with visible UI feedback and cancellation time.
+          Sensitive actions still require confirmation; model output and old chats cannot execute commands.
+          The latest eligible assistant parameter change can be restored without undoing tasks or artifacts.
+          Mac login settings now offer an opt-in remembered password, protected by current-user Windows DPAPI
+          and bound to the host, port and username. Trust the host fingerprint interactively first; MFA is not supported by this mode.
+          Replacing a saved password requires an additional confirmation.
+          Manual build, package, preview, LLDB and iOS installation workflows remain available without an AI key.
+          Logs are shared only when selected; credentials, chats, caches and test output are not release assets.
+          Provider and password tests use local mocks. Validate real login and relay compatibility with your setup.
+          Signed IPA export and physical iOS installation still require your Mac's signing configuration and a paired device.
 
           ## 中文
           下载 **VCMacRemoteBuilder.exe**，在 Windows 开发，由远端 Mac 构建并打包。
-          新界面采用黑底荧光绿终端风格，常用操作固定在底部，高级配置默认收起。
-          新增“安装到 iOS”，默认安装到专用模拟器，真机开发安装需要配对、签名和明确确认。
-          支持 APP + DMG、签名 IPA 导出、iOS 未签名编译检查、Mac 与 iOS 模拟器预览、运行日志和 LLDB 源码单步调试。
-          在 Mac 上配置签名身份、描述文件和项目的导出选项后才能生成签名 IPA。未签名 ZIP 不可直接安装。
+          **v1.5.0-beta.1 为测试预发布版，不是最新稳定版。**
+          本次 Beta 新增默认对话工作台与原创荧光绿像素搭档 VC；一份可修改的模型/中转配置，
+          支持 OpenAI 兼容、Responses、Anthropic Messages 协议，流式回复与按项目、端点隔离的加密历史。
+          内置白名单操作先预览，界面同步反馈，保留取消时间；敏感操作仍需确认，模型回复和历史不会直接执行命令。
+          可恢复最近一次仍有效的助手构建参数改动，不撤销任务或删除产物。
+          「Mac 登录」新增可选的记住密码，使用 Windows 当前用户 DPAPI 加密并绑定主机、端口和用户名。
+          首次仍需交互核对主机指纹，此模式不处理二次验证。
+          替换已存密码需要再次确认。
+          不配置 AI 也能使用原有构建、打包、预览、LLDB 和 iOS 安装功能；详细日志需主动选择才发送。
+          发布包不含凭据、对话、缓存或测试产物。模型和密码测试使用本地模拟，实际登录和中转兼容性需在自己的环境验证。
+          签名 IPA 和 iOS 真机安装仍需 Mac 签名配置及已配对的设备，未签名 ZIP 不能直接安装。
           VC 取自作者的网名 V.Chord.Yu。
 
-          [English](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/main/README.md) · [简体中文](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/main/README.zh-CN.md)
+          [English](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/v1.5.0-beta.1/README.md) · [简体中文](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/v1.5.0-beta.1/README.zh-CN.md)
           NOTES
-          gh release create "$VERSION" VCMacRemoteBuilder.exe VCMacRemoteBuilder.exe.sha256 --verify-tag --title "VCMacRemoteBuilder $VERSION" --notes-file notes.md
+          release_flags=()
+          case "${VERSION%%+*}" in
+            *-*) release_flags=(--prerelease --latest=false) ;;
+          esac
+          gh release create "$VERSION" VCMacRemoteBuilder.exe VCMacRemoteBuilder.exe.sha256 --verify-tag --title "VCMacRemoteBuilder $VERSION" --notes-file notes.md "${release_flags[@]}"
