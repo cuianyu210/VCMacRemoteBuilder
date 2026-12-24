@@ -1,155 +1,160 @@
 # VCMacRemoteBuilder
 
-[Download v1.5.0-beta.2 for Windows x64](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.2/VCMacRemoteBuilder.exe) · [Beta release notes](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.5.0-beta.2) · [Latest stable release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest) · [Chinese documentation](README.zh-CN.md)
+[Download v1.5.0 for Windows x64](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0/VCMacRemoteBuilder.exe) · [Release notes](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.5.0) · [Chinese documentation](README.zh-CN.md)
 
-**v1.5.0-beta.2 is a prerelease for testing, not the latest stable version.** Keep a known-working release available while trying it.
+**Edit on Windows. Build, package and debug on a Mac.**
 
-**Edit on Windows. Build on a Mac. Ask VC when you get stuck.**
+VCMacRemoteBuilder is a Windows desktop application for remote Apple development over SSH. It synchronizes projects to a Mac, runs the selected build system, streams logs, verifies returned artifacts and opens the result directory.
 
-VCMacRemoteBuilder is a single Windows executable for building, packaging and debugging Apple apps over SSH. Its right-hand panel is a conversation with **VC**, an original phosphor-green pixel companion. Build progress appears as compact task cards; raw logs and the debugger remain available when you need them. The interface and built-in prompts are currently in Simplified Chinese. **VC** comes from **V.Chord.Yu**, the author's online name.
+The interface is currently in Simplified Chinese. VC comes from V.Chord.Yu.
 
-The Mac does the Apple paperwork. You get to keep your keyboard. VC can explain a signing error; persuading Apple is still your department.
+## Supported workflows
 
-## Beta 2 changes
-
-This beta focuses on making the controls agree with the task actually running:
-
-- A pending assistant request blocks competing manual actions, preventing a task card for a build that never started.
-- An output-folder error is reported separately and does not mark an active build as failed.
-- Switching projects clears the previous scheme, Xcode path and export-options path.
-- The output-folder hint is cleared when leaving the project that produced it.
-- Invalid build settings no longer block questions about how to fix those settings; execution still validates them.
-- Switching installation modes or targets clears permission to update provisioning and register a device.
-- A rejected breakpoint command leaves a paused session available for correction and continuation.
-
-LLDB Debug builds also pass `ENABLE_DEBUG_DYLIB=NO` to Xcode for SwiftUI entry-point compatibility. This applies only to the remote debugger build invocation. It does not edit project files or change packaging, preview, log and installation builds. Support still depends on the project's symbols, SDKs and dependencies; this is not a claim that every Apple framework or project layout is supported.
-
-## One PC, two operating systems
-
-For a Mac build VM on the same Windows PC, we recommend [Reims-Go](https://github.com/Nwflower/Reims-Go). Its SSH panel shows the forwarded address, so you can connect without tracking the guest IP or exposing SSH to the whole LAN.
-
-We used an Intel macOS guest in Reims-Go to build Intel and Apple Silicon disk images, preview the Intel app and run the iOS example in Simulator. Thanks to Nwflower and the contributors who made this workflow convenient. If it helps you too, consider [giving Reims-Go a star](https://github.com/Nwflower/Reims-Go). A separate Mac works as well.
-
-## Pick the workflow
-
-| Goal | Result |
+| Task | Result |
 | --- | --- |
-| Package a macOS app | An `.app` bundle and verified `.dmg`, for Intel or Apple Silicon |
-| Export an iOS app | An `.ipa` using your project's signing configuration |
-| Check an iOS device build | An unsigned `.app` in a ZIP; **not installable on a phone** |
-| Try an app without a phone | A Debug build on a dedicated iPhone Simulator on the Mac |
-| Install on your iPhone or iPad | A development-signed Debug build, after you confirm the device and app |
-| Find a bug | Preview, bounded runtime logs or LLDB source stepping |
-| Build a tool or library | CMake, Cargo or standalone Ninja outputs |
+| macOS application | APP bundle and verified DMG for Intel or Apple Silicon |
+| iOS application | Signed IPA using the project's signing configuration |
+| iOS device build check | Unsigned APP in a ZIP; not installable on a phone |
+| Simulator preview | Debug build on a project-owned iPhone Simulator |
+| Device deployment | Development-signed Debug build after device and app confirmation |
+| Source debugging | LLDB breakpoints, continue, step over, step into and step out |
+| General projects | CMake, Ninja and Cargo outputs |
 
-Installation builds from **source**. It does not accept an arbitrary IPA or turn an unsigned ZIP into a signed app. Simulator and phone builds target different platforms. **All manual features work without an AI key.**
+Builds start from source. The application does not accept arbitrary IPA files or turn an unsigned ZIP into a signed application. Manual workflows do not require an AI key.
 
-## Prepare the build host
+## Recommended Mac VM
 
-**Windows:** install the Windows OpenSSH Client and Microsoft Edge WebView2 Runtime. The release does not require Python, Node.js, Rust or VS Code on Windows. The EXE is unsigned; compare `Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256` with the [v1.5.0-beta.2 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.2/VCMacRemoteBuilder.exe.sha256).
+For a Mac build VM on Windows, we recommend [Reims-Go](https://github.com/Nwflower/Reims-Go). Its SSH panel displays the forwarded address and keeps the guest connection on the local machine.
 
-**Mac:** enable Remote Login for the build account. Install Xcode, open it once, finish setup and install the SDKs and simulator runtimes your project needs. Install Node.js 24 for the embedded worker. CMake, Cargo and Ninja are optional for Xcode projects.
+The tested Reims-Go workflow produced Intel and Apple Silicon DMGs, previewed a macOS application and ran an iOS Simulator build from an Intel macOS guest. A separate Mac works with the same SSH workflow.
 
-The app loads `~/DevKit/activate.zsh` in a noninteractive shell. For tools already installed, that file might contain:
+## v1.5.0 change log
 
-```zsh
-export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.cargo/bin:$PATH"
-export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
-```
+### Added
 
-Check it on the Mac:
+- Conversation panel with the VC pixel companion.
+- OpenAI, Claude, DeepSeek, Doubao and custom relay profiles.
+- Chat Completions, Responses and Anthropic Messages protocols.
+- Streaming replies and encrypted history scoped by project and endpoint.
+- Optional remembered Mac password protected by Windows DPAPI and bound to host, port and username.
+- Operation cards with previews, cancellation, visible state changes and parameter restore.
+- Opt-in sanitized log excerpts for AI diagnosis.
+- SwiftUI debug compatibility through the debug-only Xcode setting ENABLE_DEBUG_DYLIB=NO.
 
-```zsh
-/bin/zsh -f -c 'source "$HOME/DevKit/activate.zsh" </dev/null && node --version && xcodebuild -version && xcodebuild -showsdks'
-```
+### Fixed
 
-Do not put prompts or automatic installations in this file. The app does not change your shell startup files. Public defaults are `127.0.0.1:2222`, user `builder`, and DevKit directory `DevKit` relative to the Mac user's home. Replace them in the upper-right settings panel. A separate Mac normally uses its hostname and port 22.
+- Assistant dispatch no longer races manual build controls.
+- Output-folder errors no longer mark an active build as failed.
+- Project changes clear the previous scheme, project path, export configuration and artifact hint.
+- Installation mode changes clear provisioning and device-registration permission.
+- Invalid build settings no longer block questions about how to correct them.
+- Recoverable breakpoint errors keep the paused LLDB session usable.
+- Duplicate installation confirmations and late device events are ignored.
 
-### Choose how to sign in
+### Verification
 
-Open the upper-right settings panel and find **Mac login**. There are three modes:
+- 54 Rust tests passed; 2 isolated SSH helper entry points are intentionally ignored.
+- 73 WebView2 interaction checks passed.
+- macOS Intel LLDB session passed five stops and clean shutdown.
+- iOS Simulator LLDB session passed five stops and clean shutdown.
+- Windows release and GitHub Actions publication passed.
 
-| Mode | What happens |
+### Known limitations
+
+- Physical iPhone debugging and signed device installation require a paired device, Developer Mode and valid Apple signing.
+- Flutter, React Native, Unity, Unreal, watchOS, tvOS and visionOS do not have dedicated project orchestration.
+- CocoaPods and Swift Package Manager dependencies must be prepared by the project or Xcode.
+- SwiftUI and other projects need usable debug symbols and compatible SDKs.
+- Provider tests use local mock gateways; they do not certify every relay.
+
+## Prepare the hosts
+
+### Windows
+
+Install the Windows OpenSSH Client and Microsoft Edge WebView2 Runtime. The release does not require Python, Node.js, Rust or VS Code on Windows. The executable is unsigned; compare its SHA-256 value with the checksum file attached to the release.
+
+### Mac
+
+Enable Remote Login for the build account. Install Xcode, open it once, and install the SDKs and Simulator runtimes required by the project. Install Node.js 24 for the embedded worker. CMake, Ninja and Cargo are optional for Xcode projects.
+
+The application loads ~/DevKit/activate.zsh in a noninteractive shell. A typical file sets PATH and DEVELOPER_DIR. Verify the environment on the Mac with xcodebuild -version, xcodebuild -showsdks and node --version after sourcing that file.
+
+The default connection values are 127.0.0.1:2222, user builder and DevKit directory DevKit relative to the Mac user's home. Change them in the settings panel. A separate Mac normally uses its hostname and port 22.
+
+## SSH login
+
+The settings panel provides three modes:
+
+| Mode | Behavior |
 | --- | --- |
-| Ask each time | OpenSSH prompts for login in its own window. The app does not save what you type there. |
-| Remember password | Enter the Mac account password in settings and save. Later connections use it without a password window. |
-| Existing SSH key only | Use an SSH key in the default location or ssh-agent without password prompts. |
+| Ask each time | OpenSSH prompts for the password in its own window |
+| Remember password | The application stores one encrypted password for the selected host, port and user |
+| Existing SSH key only | Uses the default SSH key location or ssh-agent |
 
-For the **first connection**, use Ask each time, run the connection check, and compare the host fingerprint with the Mac before accepting it. Remembered-password and key-only modes require an already trusted host; they do not accept an unknown or changed fingerprint for you.
+Use interactive login for the first connection. Run the connection check and compare the host fingerprint before accepting it. Remembered-password and key-only modes require an already trusted host.
 
-Remembered-password mode stores **one password**, encrypted with current-user Windows DPAPI and bound to the host, port and username. Changing any of those requires a matching password. Leave the field blank to keep a password already saved for that connection. Entering a new password requires a separate replacement confirmation before the old entry is overwritten, including when you switch to another host or account. **Forget saved password** removes the stored entry after confirmation. It lives in `%LOCALAPPDATA%\WinMacBuild\Desktop\secure`, not in project files or exported workspaces. Saved passwords are not returned to the interface, sent to the AI provider or included in releases.
+Remembered-password mode supports ordinary SSH password authentication. It does not handle MFA, keyboard-interactive prompts or private-key passphrases. The encrypted record belongs to the current Windows account and is stored under the local application secure directory.
 
-This mode supports ordinary SSH password authentication, not MFA, keyboard-interactive prompts or private-key passphrases. Use interactive login for those. DPAPI storage belongs to the current Windows account; copying its encrypted file to another user or PC is not a password migration method.
+## Assistant and privacy
 
-Connection settings come from the app; it does not load per-host rules from your SSH configuration file.
+The assistant is limited to VCMacRemoteBuilder settings, synchronization, builds, packaging, installation, preview, logs and debugging.
 
-## Ask VC to help
+Local Rust rules select operations from the current user message. Model output, attached logs and conversation history cannot invoke commands. The model has no shell, arbitrary file reader, source editor or raw LLDB command interface.
 
-Type in the right-hand conversation panel. Enter sends, Shift+Enter adds a line, and Stop ends generation. There is no microphone feature.
+A direct action shows a task card with the operation, project and affected settings. Sensitive operations require confirmation. Esc cancels a pending card. Opening an old conversation never replays its actions.
 
-VC helps with this application's settings, errors and workflows. **Local Rust code selects operations from your current explicit message, not from model output, attached logs or chat history.** The model has no shell, source editor, arbitrary file reader, general network access or raw LLDB command interface.
+AI settings store one relay profile. Remote endpoints require HTTPS; HTTP is allowed only for loopback gateways. Keys are encrypted with the current Windows user's DPAPI and are not placed in URLs or logs.
 
-Before an ordinary direct action, a task card names the operation and target, previews affected controls and gives you **four seconds to cancel**. Esc cancels a pending card, and its countdown pauses while the conversation is not visible. Relevant settings and status visibly update when execution begins. Questions do not silently launch builds. Ambiguous requests ask for a clearer choice; the same operation is not automatically retried. A pending action expires and is rejected if the project or settings have changed; opening an old conversation does not replay its operations.
+Log excerpts are attached only when selected. Paths, credentials, device identifiers, signing files and debugger locals are not attached by default. Review the excerpt before sending it.
 
-After VC changes build parameters, the most recent eligible task card offers **Restore previous parameters**. This restores only those parameters, once no operation is running and the settings still match that card. It does **not** cancel or undo a remote task, delete returned artifacts, or roll back account and connection settings. A later settings change or action retires the old restore control.
-
-Preview, debugging, runtime logs and signed IPA export require confirmation. An installation request can open the existing installation panel; it cannot select a device, grant signing permission or click the final installation confirmation. Completion comes from actual task events, never from the assistant's prose.
-
-### Connect a model or relay
-
-AI settings hold **one editable profile**: provider preset, protocol, API address, model ID and key. Enter the model ID your relay actually supports. Key prefixes do not determine the provider.
-
-| Service | Protocol | Example API base |
-| --- | --- | --- |
-| OpenAI | Chat Completions or Responses | `https://api.openai.com/v1` |
-| Claude | Anthropic Messages | `https://api.anthropic.com/v1` |
-| DeepSeek | Chat Completions | `https://api.deepseek.com` |
-| Doubao / Volcano Ark | Chat Completions | `https://ark.cn-beijing.volces.com/api/v3` |
-| A relay | The protocol the relay implements | Its documented base or full endpoint |
-
-Presets are starting points, not a guarantee that every model accepts every parameter. Test after changing the settings. **Connection tests send a model request and may consume tokens or credit.** Authentication failures, rate limits, network errors and incomplete streams are reported without automatic retries.
-
-Use only a relay you trust with the text you send. Remote addresses require HTTPS; plain HTTP is limited to loopback gateways. Rust sends the requests, not the WebView. Redirects are not followed and keys are never put in URLs. Keys are encrypted with current-user Windows DPAPI. Changing the endpoint requires entering its key again; the previous key is not silently reused.
-
-### Context and history
-
-By default, VC receives a sanitized summary of the operation, platform and task state. **Log excerpts are opt-in:** preview and select the sanitized excerpt for that question. Source, debugger locals, device identifiers, signing documents and keys are not automatically attached. Redaction is a precaution, not a guarantee; review what you send.
-
-The history button opens up to **30 recent sessions per project and endpoint**. Start fresh unless you choose to continue a session. History and the connection profile are encrypted in `%LOCALAPPDATA%\WinMacBuild\Desktop\Assistant` for the current Windows user. Raw logs are not stored as reusable attachments. Changing project or endpoint isolates history; old conversations are not automatically sent to a new relay. Sessions can be deleted or cleared locally.
+History is encrypted and limited to the latest 30 sessions for each project and endpoint. Changing the project or relay isolates the history.
 
 ## Build, install and debug
 
-Drop in your project folder, or load the bundled **BuildCheck** Xcode app. Expand the build-options row to choose the scheme, architecture, minimum OS and upload preview. If multiple Xcode projects are present, specify the relative `.xcworkspace` or `.xcodeproj` in settings. **Ctrl+Shift+B** starts a build.
+Drop in a project folder or load the embedded BuildCheck example. Select the scheme, architecture, minimum OS and upload list in the build options. If a project contains multiple Xcode workspaces or projects, set the relative workspace or project path in settings. Press Ctrl+Shift+B to build.
 
-The iOS installation panel defaults to Simulator. It creates or reuses a project-owned device and can launch the app after installation. The same bundle identifier may replace a previous build; personal simulators are not reset.
+The iOS installation panel opens in Simulator mode. It creates or reuses a project-owned simulator and can launch the application after installation.
 
-For a phone or tablet, the **Mac must see it in Xcode**. Pair and trust it, enable Developer Mode and configure development signing. A device plugged into Windows is not automatically visible to a Mac VM. Refresh the list, choose one available device, then review the app, team and target before confirming. Provisioning updates and device registration with Apple are off by default. Installation and launch have separate results. Physical deployment requires your own paired hardware and valid signing setup.
+For a physical iPhone or iPad:
 
-Distribution uses signed iOS export with a project-relative `ExportOptions.plist` and local export destination. The app does not upload to App Store Connect. Signing failure never produces an unsigned package disguised as an IPA. macOS disk images are not automatically notarized.
+1. Pair and trust the device in Xcode on the Mac.
+2. Enable Developer Mode.
+3. Configure the development team, certificate and provisioning settings.
+4. Refresh the device list and choose the target device.
+5. Review the application, Team ID and Bundle ID.
+6. Confirm the installation.
 
-Preview, logs and debugging use independent Debug builds. For iOS these run in Simulator, not on a phone. Log in to the Mac desktop using the SSH account and keep debug symbols. To try LLDB, set `BuildCheck.mm:33`: press **F5** at main, **F10** to step over, **F11** to step into and **Shift+F11** to step out. Clicking a source line number prepares another breakpoint.
+Provisioning updates and device registration are disabled by default. Installation and launch have separate status results.
 
-Preview shows 12 seconds of startup output, logs run for up to 60 seconds, and debugging lasts up to five minutes. Objective-C method frames omit object inspection to avoid an Xcode 26 LLDB issue. Stop normally before force-cancelling; if exit is unconfirmed, check the target on the Mac. A reached breakpoint alone does not prove cleanup succeeded.
+Signed IPA export uses a project-relative ExportOptions.plist. The application does not upload to App Store Connect. macOS DMGs are not automatically notarized.
+
+Preview, logs and debugging use independent Debug builds. iOS debugging runs in Simulator. Keep debug symbols available on the Mac.
+
+For the embedded BuildCheck project, set BuildCheck.mm line 33 as the first source breakpoint. F5 continues, F10 steps over, F11 steps into and Shift+F11 steps out.
+
+Preview captures up to 12 seconds of startup output. Runtime logs run for up to 60 seconds. A debug session runs for up to five minutes. Objective-C method frames keep source and stack information but do not expand objects.
 
 ## Storage and other build systems
 
-Only build trusted projects: build phases run as the Mac account, not in a sandbox. Changed files are uploaded in full, unchanged timestamps are preserved and deletions affect only the dedicated source copy. There is no background watcher or reverse sync. Add UTF-8 glob rules to `.macbuildignore`; `.gitignore` and `!` reinclusion are unsupported. Review the upload list even with credential filters enabled.
+The Mac build account runs Xcode build phases and scripts. The project is not sandboxed.
 
-Settings, workspaces and default results remain in `%LOCALAPPDATA%\WinMacBuild\Desktop`; the original name is retained for upgrades. Mac caches remain in `~/Library/Caches/WinMacBuild-v1`. Keep returned archives for Unix permissions and links. A failed build does not replace successful results. The VS Code button creates a separate workspace, configuration snapshot and build shortcut.
+Changed files are uploaded to a dedicated Mac mirror. Unchanged files retain their timestamps. There is no background watcher or reverse sync. Add UTF-8 glob rules to .macbuildignore; negation rules are unsupported. Review the upload list before starting a build.
 
-General-project detection checks `CMakeLists.txt`, `Cargo.toml`, then `build.ninja`. CMake uses Ninja; Zig is preferred when available, otherwise Apple Clang. Standalone Ninja rules must honor target settings. Cargo needs the chosen standard library on the Mac, for example `rustup target add aarch64-apple-darwin`. A Mach-O header check does not prove every dependency supports the oldest requested OS.
+Windows settings, workspaces and default results are stored under the local application data directory. Mac caches are stored under ~/Library/Caches/WinMacBuild-v1.
+
+General project detection checks CMakeLists.txt, Cargo.toml and build.ninja in that order. CMake uses Ninja. Cargo requires the selected Rust target to be installed on the Mac, for example rustup target add aarch64-apple-darwin.
+
+A Mach-O header check does not prove that every dependency supports the selected minimum OS.
 
 ## Build from source
 
-Use Visual Studio Developer PowerShell with Rust MSVC, the Windows SDK and Visual C++ tools. Tests also need Node.js, CMake, Ninja and tar.
+Use Visual Studio Developer PowerShell with Rust MSVC, the Windows SDK and Visual C++ tools.
 
-```powershell
-cargo test --release --locked
-cargo build --release --locked
-```
+    cargo test --release --locked
+    cargo build --release --locked
 
-The executable is `target\release\VCMacRemoteBuilder.exe`. Provider tests use local mock gateways, not real customer keys; they do not certify every relay. Remembered-password tests use isolated mock SSH/helper processes, not your Mac credentials. The macOS workflow tests Xcode fixtures and LLDB. Real SSH login, provider compatibility and physical deployment still need testing with your own setup. Release packages contain only the EXE and checksum, not credentials, chats, caches or logs.
+The executable is target/release/VCMacRemoteBuilder.exe.
 
 ## License
 
-[GNU GPL v3](LICENSE), `GPL-3.0-only`.
+[GNU GPL v3](LICENSE), GPL-3.0-only.

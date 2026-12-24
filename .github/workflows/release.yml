@@ -106,36 +106,93 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c VCMacRemoteBuilder.exe.sha256
-          cat > notes.md <<'NOTES'
-          ## VCMacRemoteBuilder · V.Chord.Yu
-          Use **VCMacRemoteBuilder.exe** on Windows to build projects on your Mac over SSH.
-          **v1.5.0-beta.2 is a testing prerelease, not the latest stable version.**
-          Beta 2 addresses seven UI-state issues: competing assistant/manual actions, unrelated output-folder errors,
-          stale scheme/project/export paths, stale output-folder hints, questions blocked by invalid build settings,
-          retained device-registration permission and a rejected breakpoint locking a paused debugger.
-          LLDB Debug builds temporarily pass ENABLE_DEBUG_DYLIB=NO for SwiftUI entry-point compatibility.
-          This changes only the remote debugger invocation, not project files, packaging, preview, logs or installation builds.
-          Keep a known-working release while testing. Compatibility still depends on the project's SDKs, dependencies and debug symbols.
-          VC's local allowlist, operation previews, confirmation gates, encrypted relay history and optional saved Mac login remain available.
-          All manual workflows work without an AI key. Log sharing stays opt-in; model output and old chats cannot execute commands.
-          Provider tests use local mocks and do not certify every relay. Physical iOS deployment requires a paired device and valid signing.
-          Release assets contain only the executable and checksum, not credentials, chats, caches or test output.
+          if [[ "$VERSION" == *-* ]]; then
+            release_label="testing prerelease"
+            release_label_zh="测试预发布版"
+            release_flags=(--prerelease --latest=false)
+          else
+            release_label="stable release"
+            release_label_zh="稳定版"
+            release_flags=()
+          fi
+          cat > notes.md <<NOTES
+          # VCMacRemoteBuilder $VERSION
 
-          ## 中文
-          下载 **VCMacRemoteBuilder.exe**，在 Windows 开发，由远端 Mac 构建并打包。
-          **v1.5.0-beta.2 为测试预发布版，不是最新稳定版。**
-          Beta 2 修正七项界面状态问题：助手与手动操作冲突、目录错误误判构建失败、旧 Scheme/工程/导出路径残留、
-          旧产物目录提示残留、无效参数阻止咨询、设备注册授权残留，以及断点错误锁住暂停的调试会话。
-          LLDB Debug 构建临时传入 ENABLE_DEBUG_DYLIB=NO，兼容 SwiftUI 调试入口。
-          只改变本次远端调试调用，不改项目文件，不影响打包、预览、运行日志或安装构建。
-          测试时请保留可用旧版；实际兼容性仍取决于项目的 SDK、依赖和调试符号。
-          保留 VC 本地白名单、操作预览、确认流程、加密会话历史和可选的 Mac 记住密码功能。
-          不配置 AI 也能使用全部手动功能。日志按次选择才发送，模型回复和历史不会直接执行命令。
-          模型适配使用本地模拟测试，不保证每个中转站兼容。iOS 真机部署仍需已配对设备及有效签名。
-          发布附件仅含 EXE 与校验文件，不含凭据、对话、缓存或测试产物。
-          VC 取自作者的网名 V.Chord.Yu。
+          **$VERSION is the $release_label.**
 
-          [English](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/v1.5.0-beta.2/README.md) · [简体中文](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/v1.5.0-beta.2/README.zh-CN.md)
+          Windows app for building, packaging and debugging macOS and iOS projects on a Mac over SSH.
+
+          ## Added
+
+          - VC conversation panel, pixel UI, streaming model replies and encrypted project/endpoint-scoped chat history.
+          - OpenAI, Claude, DeepSeek, Doubao and custom relay profiles; Chat Completions, Responses and Anthropic Messages.
+          - Optional encrypted Mac password login, protected by Windows DPAPI and bound to host, port and username.
+          - Action previews, cancellation, parameter restore and opt-in sanitized log excerpts.
+          - Remote macOS and iOS Simulator LLDB stepping; SwiftUI debugging uses ENABLE_DEBUG_DYLIB=NO for this debug invocation.
+          - macOS Intel/Apple Silicon builds, iOS build checks, Simulator install, CMake, Ninja, Cargo and VS Code.
+
+          ## Fixed
+
+          - Assistant dispatch no longer races manual build controls or creates a phantom task.
+          - Output-folder failures no longer mark an active build as failed.
+          - Switching projects clears stale scheme, project path, export settings and output hints.
+          - Switching install targets clears device-registration permission.
+          - Invalid build settings no longer block questions about correcting them.
+          - Recoverable breakpoint errors preserve the paused LLDB session for correction and retry.
+
+          ## Verification
+
+          - Windows tests: 54 passed, 0 failed; 2 isolated SSH helper entry points are intentionally ignored.
+          - WebView2 interaction matrix: 73/73 passed.
+          - Real Intel Mac VM: macOS Intel and iOS Simulator LLDB stepping each reached five stops and exited cleanly.
+          - Real remote builds verified Intel DMG, Apple Silicon DMG, unsigned iOS ARM64 build, incremental sync and saved-password login.
+
+          ## Known limitations
+
+          - Signed IPA export and physical device installation need project signing, a paired device and valid Apple credentials.
+          - Physical iPhone debugging has not been verified.
+          - SwiftUI, CocoaPods, Flutter, React Native, Unity, Unreal, watchOS, tvOS and visionOS have no dedicated orchestration; project SDKs and dependencies still apply.
+          - macOS DMGs are not automatically notarized. Relay compatibility tests use local mock gateways.
+
+          ## V1.5.0 更新日志
+
+          **$VERSION 为$release_label_zh。**
+
+          Windows 应用经 SSH 在 Mac 上构建、打包和调试 macOS / iOS 项目。
+
+          ### 新增
+
+          - VC 对话工作区、像素界面、模型流式回复和按项目/端点隔离的加密历史。
+          - OpenAI、Claude、DeepSeek、豆包及自定义中转站；支持 Chat Completions、Responses、Anthropic Messages。
+          - Windows DPAPI 加密保存 Mac 登录密码，并绑定主机、端口和用户名。
+          - 操作预览、取消、参数恢复和用户选择后发送脱敏日志。
+          - 远程 macOS / iOS Simulator LLDB 单步；SwiftUI 调试仅为本次调试构建传入 ENABLE_DEBUG_DYLIB=NO。
+          - macOS Intel / Apple Silicon、iOS 编译检查与模拟器安装，以及 CMake、Ninja、Cargo、VS Code。
+
+          ### 修复
+
+          - 助手派发期间锁定冲突的手动操作，避免任务卡与后台任务不一致。
+          - 产物目录报错不再把正在进行的构建标为失败。
+          - 切换项目后清除旧 Scheme、工程路径、导出设置和产物目录提示。
+          - 切换安装目标时重置设备注册授权。
+          - 构建参数无效时仍可咨询如何修正；执行前继续校验。
+          - 断点命令可恢复失败后保留暂停中的 LLDB 会话，允许修正并重试。
+
+          ### 验证
+
+          - Windows 测试：54 passed、0 failed；2 个隔离 SSH helper 子进程入口由父测试调用。
+          - WebView2 界面联动：73/73 通过。
+          - Intel Mac 虚拟机实测：macOS 与 iOS Simulator 的 LLDB 各命中五个停点并正常退出。
+          - 实际构建验证 Intel DMG、Apple Silicon DMG、iOS ARM64 未签名检查包、增量同步和记住密码登录。
+
+          ### 已知限制
+
+          - 签名 IPA 和真机安装需要项目签名、已配对设备及有效 Apple 凭据。
+          - 尚未验证物理 iPhone 调试。
+          - SwiftUI、CocoaPods、Flutter、React Native、Unity、Unreal、watchOS、tvOS、visionOS 尚无专用编排；仍依赖项目 SDK 和依赖配置。
+          - macOS DMG 不自动公证；中转站兼容测试使用本地模拟网关。
+
+          [English](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/$VERSION/README.md) · [简体中文](https://github.com/cuianyu210/VCMacRemoteBuilder/blob/$VERSION/README.zh-CN.md)
           NOTES
           release_flags=()
           case "${VERSION%%+*}" in
