@@ -1,14 +1,28 @@
 # VCMacRemoteBuilder
 
-[Download v1.5.0-beta.1 for Windows x64](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.1/VCMacRemoteBuilder.exe) · [Beta release notes](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.5.0-beta.1) · [Latest stable release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest) · [Chinese documentation](README.zh-CN.md)
+[Download v1.5.0-beta.2 for Windows x64](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.2/VCMacRemoteBuilder.exe) · [Beta release notes](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.5.0-beta.2) · [Latest stable release](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest) · [Chinese documentation](README.zh-CN.md)
 
-**v1.5.0-beta.1 is a prerelease for testing, not the latest stable version.** Keep a known-working release available while trying the new assistant and remembered-password features.
+**v1.5.0-beta.2 is a prerelease for testing, not the latest stable version.** Keep a known-working release available while trying it.
 
 **Edit on Windows. Build on a Mac. Ask VC when you get stuck.**
 
 VCMacRemoteBuilder is a single Windows executable for building, packaging and debugging Apple apps over SSH. Its right-hand panel is a conversation with **VC**, an original phosphor-green pixel companion. Build progress appears as compact task cards; raw logs and the debugger remain available when you need them. The interface and built-in prompts are currently in Simplified Chinese. **VC** comes from **V.Chord.Yu**, the author's online name.
 
 The Mac does the Apple paperwork. You get to keep your keyboard. VC can explain a signing error; persuading Apple is still your department.
+
+## Beta 2 changes
+
+This beta focuses on making the controls agree with the task actually running:
+
+- A pending assistant request blocks competing manual actions, preventing a task card for a build that never started.
+- An output-folder error is reported separately and does not mark an active build as failed.
+- Switching projects clears the previous scheme, Xcode path and export-options path.
+- The output-folder hint is cleared when leaving the project that produced it.
+- Invalid build settings no longer block questions about how to fix those settings; execution still validates them.
+- Switching installation modes or targets clears permission to update provisioning and register a device.
+- A rejected breakpoint command leaves a paused session available for correction and continuation.
+
+LLDB Debug builds also pass `ENABLE_DEBUG_DYLIB=NO` to Xcode for SwiftUI entry-point compatibility. This applies only to the remote debugger build invocation. It does not edit project files or change packaging, preview, log and installation builds. Support still depends on the project's symbols, SDKs and dependencies; this is not a claim that every Apple framework or project layout is supported.
 
 ## One PC, two operating systems
 
@@ -32,7 +46,7 @@ Installation builds from **source**. It does not accept an arbitrary IPA or turn
 
 ## Prepare the build host
 
-**Windows:** install the Windows OpenSSH Client and Microsoft Edge WebView2 Runtime. The release does not require Python, Node.js, Rust or VS Code on Windows. The EXE is unsigned; compare `Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256` with the [v1.5.0-beta.1 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.1/VCMacRemoteBuilder.exe.sha256).
+**Windows:** install the Windows OpenSSH Client and Microsoft Edge WebView2 Runtime. The release does not require Python, Node.js, Rust or VS Code on Windows. The EXE is unsigned; compare `Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256` with the [v1.5.0-beta.2 checksum](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.2/VCMacRemoteBuilder.exe.sha256).
 
 **Mac:** enable Remote Login for the build account. Install Xcode, open it once, finish setup and install the SDKs and simulator runtimes your project needs. Install Node.js 24 for the embedded worker. CMake, Cargo and Ninja are optional for Xcode projects.
 

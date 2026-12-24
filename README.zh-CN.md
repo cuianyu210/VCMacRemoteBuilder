@@ -1,14 +1,28 @@
 # VCMacRemoteBuilder
 
-[下载 Windows x64 测试版 v1.5.0-beta.1](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.1/VCMacRemoteBuilder.exe) · [Beta 更新说明](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.5.0-beta.1) · [最新稳定版](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest) · [English](README.md)
+[下载 Windows x64 测试版 v1.5.0-beta.2](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.2/VCMacRemoteBuilder.exe) · [Beta 更新说明](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/tag/v1.5.0-beta.2) · [最新稳定版](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/latest) · [English](README.md)
 
-**v1.5.0-beta.1 是供测试的预发布版，不是最新稳定版。**试用助手和记住密码等新功能时，请保留一个已验证可用的旧版本。
+**v1.5.0-beta.2 是供测试的预发布版，不是最新稳定版。**试用时请保留一个已验证可用的旧版本。
 
 **在 Windows 写代码，让 Mac 构建；遇到问题，直接问 VC。**
 
 这是一个单 EXE 的 Apple 开发工作台。左侧保留手动操作，右侧直接聊天：问设置、分析报错，也可以说出要做的事。原创荧光绿像素搭档 **VC** 会随思考、构建和结果改变状态；任务进度收在卡片里，原始日志和调试现场仍能展开。**VC** 取自作者网名 **V.Chord.Yu**。
 
 ![VCMacRemoteBuilder 对话工作台](docs/desktop-zh.png)
+
+## Beta 2 更新
+
+这一版重点修正界面与实际任务状态不一致的问题：
+
+- 助手请求等待处理时，阻止冲突的手动操作，避免后台没启动、卡片却显示正在构建。
+- 打开产物目录失败单独提示，不把正在运行的构建误判为失败。
+- 切换项目时，清空旧 Scheme、工程路径和导出配置。
+- 切换项目后，产物目录提示不再保留上一个项目的路径。
+- 构建参数无效时仍可询问如何修复；真正执行任务前继续校验参数。
+- 切换安装模式或目标后，清除更新描述文件及注册设备的授权勾选。
+- 断点命令被拒绝后，保留暂停的调试会话，可以修正断点后继续。
+
+为兼容 SwiftUI 的调试入口，LLDB Debug 构建会向 Xcode 临时传入 `ENABLE_DEBUG_DYLIB=NO`。它只作用于这次远端调试构建，不改项目文件，不影响打包、预览、运行日志和安装构建。实际兼容性仍取决于项目的调试符号、SDK 和依赖，不能据此认定所有 Apple 开发框架和工程布局都能直接使用。
 
 ## Windows 上的 Mac 虚拟机，推荐 Reims-Go
 
@@ -32,7 +46,7 @@
 
 ## 准备构建环境
 
-**Windows：**需要系统 OpenSSH 客户端和 Microsoft Edge WebView2 Runtime。运行发布版不需要 Python、Node.js、Rust 或 VS Code。EXE 未签名，可用 `Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256` 与[v1.5.0-beta.1 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.1/VCMacRemoteBuilder.exe.sha256)核对。
+**Windows：**需要系统 OpenSSH 客户端和 Microsoft Edge WebView2 Runtime。运行发布版不需要 Python、Node.js、Rust 或 VS Code。EXE 未签名，可用 `Get-FileHash .\VCMacRemoteBuilder.exe -Algorithm SHA256` 与[v1.5.0-beta.2 校验文件](https://github.com/cuianyu210/VCMacRemoteBuilder/releases/download/v1.5.0-beta.2/VCMacRemoteBuilder.exe.sha256)核对。
 
 **Mac：**为构建账户开启「远程登录」；安装完整 Xcode，首次打开后完成设置，并安装需要的 SDK 和模拟器运行时。安装 Node.js 24，用来运行内嵌 worker。只做 Xcode 项目时，CMake、Ninja 和 Cargo 不是必需项。
 

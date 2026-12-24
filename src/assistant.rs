@@ -800,6 +800,47 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn invalid_build_target_can_be_discussed_but_never_gets_an_action_ticket() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let mut a = Agent::new(d.path().into());
+        let c = Config {
+            project: "D:/fixture".into(),
+            arch: "arm64".into(),
+            min_os: "10.15".into(),
+            ..Default::default()
+        };
+        let events = std::cell::RefCell::new(Vec::new());
+        let send = |v| events.borrow_mut().push(v);
+        let handle = |a: &mut Agent, text: &str| {
+            a.handle(
+                &json!({"op":"aiSend","text":text,"cfg":c,"attach":[]}),
+                false,
+                false,
+                &c.project,
+                &send,
+                Arc::new(|_| panic!("A local target question must not request a provider")),
+            )
+        };
+        assert!(handle(&mut a, "这个最低版本错误怎么解决？")?.is_none());
+        assert!(events
+            .borrow()
+            .iter()
+            .any(|v| v["op"] == "aiAnswer" && v["text"].as_str().is_some_and(|s| !s.is_empty())));
+        assert!(handle(&mut a, "帮我打包").is_err());
+        assert!(!a.busy() && !a.running() && a.ticket.is_none());
+        assert!(!events.borrow().iter().any(|v| v["op"] == "aiPlan"));
+
+        handle(&mut a, "改为 Intel")?;
+        let corrected = a
+            .ticket
+            .as_ref()
+            .context("Missing corrected settings ticket")?;
+        assert_eq!(corrected.action, "settings");
+        assert_eq!(corrected.output.arch, "x86_64");
+        assert_eq!(corrected.output.min_os, "10.15");
+        Ok(())
+    }
+    #[test]
     fn default_context_is_minimal() {
         let c = Config {
             host: "private.local".into(),

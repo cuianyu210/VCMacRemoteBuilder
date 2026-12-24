@@ -13,6 +13,10 @@ const vcEvent = (log, event) => {
   if ((type === 'error' || type === 'status') && data.message) log('[' + (type === 'error' ? '调试错误' : '调试') + '] ' + data.message + '\n');
 };
 const vcUuidPattern = /^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$/;
+function vcRecoverableDebuggerError(event) {
+  return event.recoverable === true && ['break', 'pause', 'continue', 'next', 'step', 'out'].includes(event.command)
+    && ['stopped', 'running'].includes(event.state);
+}
 
 function vcDesktop() {
   if (process.platform !== 'darwin' || typeof process.getuid !== 'function' || vcFs.statSync('/dev/console').uid !== process.getuid())
@@ -155,7 +159,7 @@ function vcBreakpoint(source, file, line) {
   return { file: rel.split(vcPath.sep).join('/'), line };
 }
 
-function vcCommands(source, file, log, stopped) {
+function vcCommands(source, file, log, stopped, state) {
   let pending = '', bytes = 0;
   // Node's pipe stream uses libuv readiness polling and handles Unix EAGAIN.
   // The earlier synchronous source transfer is complete before this is opened.
@@ -170,13 +174,24 @@ function vcCommands(source, file, log, stopped) {
     while ((n = pending.indexOf('\n')) >= 0) {
       const text = pending.slice(0, n); pending = pending.slice(n + 1);
       if (!text.trim()) continue;
+      let command;
       try {
-        const command = JSON.parse(text);
+        command = JSON.parse(text);
         if (!command || !['next', 'step', 'out', 'continue', 'stop', 'break', 'pause'].includes(command.op)) throw Error('未知调试操作。');
-        const safe = command.op === 'break' ? { op: 'break', ...vcBreakpoint(source, command.file, command.line) } : { op: command.op };
+      } catch (e) { vcEvent(log, { type: 'error', message: '指令未执行：' + e.message }); continue; }
+      let safe;
+      try {
+        safe = command.op === 'break' ? { op: 'break', ...vcBreakpoint(source, command.file, command.line) } : { op: command.op };
+      } catch (e) {
+        // This rejected edit never reaches LLDB, so the last real stop remains valid.
+        vcEvent(log, { type: 'error', message: '指令未执行：' + e.message, recoverable: true, command: 'break', state: state() });
+        continue;
+      }
+      try {
         vcFs.appendFileSync(file, JSON.stringify(safe) + '\n', { mode: 0o600 });
+        if (['continue', 'next', 'step', 'out'].includes(safe.op)) state('running');
         if (safe.op === 'stop') stopped();
-      } catch (e) { vcEvent(log, { type: 'error', message: '指令未执行：' + e.message }); }
+      } catch (e) { vcEvent(log, { type: 'error', message: '指令通道写入失败：' + e.message }); stopped(); }
     }
   };
   const onError = e => { vcEvent(log, { type: 'error', message: '指令通道关闭：' + e.message }); stopped(); };
@@ -217,10 +232,14 @@ async function vcRunSession({ app, exe, info, sim, staging, source, env, log, ac
   let stopped = false, launched = false, appPid = 0, lldbPid = 0, lldbExited = false, lldbCode;
   let ownMac, bundle = info.CFBundleIdentifier;
   let debuggerStarted = false;
+  let debuggerState = 'running';
   let sawExit = false, sawStop = false, lastDebuggerError = '', cleanupUnconfirmed = false;
   if (sim && (typeof bundle !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/.test(bundle))) throw Error('模拟器应用 Bundle Identifier 无效。');
   const stop = () => { stopped = true; };
-  const disconnect = vcCommands(source, files.commands, log, stop);
+  const disconnect = vcCommands(source, files.commands, log, stop, value => {
+    if (value) debuggerState = value;
+    return debuggerState;
+  });
   const signal = () => {
     stopped = true;
     try { vcFs.appendFileSync(files.commands, '{"op":"stop"}\n'); } catch {}
@@ -235,8 +254,11 @@ async function vcRunSession({ app, exe, info, sim, staging, source, env, log, ac
     try { event = JSON.parse(line); } catch { throw Error('LLDB 事件文件包含无效 JSON。'); }
     if (!event || typeof event !== 'object' || !['stop', 'log', 'error', 'exit', 'launched', 'status', 'breakpoint'].includes(event.type || event.event)) throw Error('LLDB 返回未知事件。');
     const type = event.type || event.event;
-    if (type === 'stop') sawStop = true;
-    if (type === 'error') lastDebuggerError = event.message || event.text || 'LLDB 调试失败';
+    if (type === 'stop') { sawStop = true; debuggerState = 'stopped'; }
+    if (type === 'error') {
+      event.recoverable = vcRecoverableDebuggerError(event);
+      if (!event.recoverable) lastDebuggerError = event.message || event.text || 'LLDB 调试失败';
+    }
     if (type === 'exit') { sawExit = true; cleanupUnconfirmed = /退出未确认|尚未确认/.test(event.message || event.text || ''); }
     if (Number.isInteger(event.pid) && event.pid > 1) { appPid = event.pid; launched = true; }
     vcEvent(log, event);

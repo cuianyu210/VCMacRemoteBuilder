@@ -155,13 +155,17 @@ fn launch() -> Result<()> {
         config.project = folder.clone();
         config.scheme.clear();
         config.project_file.clear();
+        config.export_plist = "ExportOptions.plist".into();
         config.artifacts.clear();
     }
     let ev = EventLoopBuilder::<Ui>::with_user_event().build();
     let proxy = ev.create_proxy();
     let icon = Icon::from_rgba(include_bytes!("../assets/icon.rgba").to_vec(), 64, 64).ok();
     let window = WindowBuilder::new()
-        .with_title(concat!("VCMacRemoteBuilder  ·  v", env!("CARGO_PKG_VERSION")))
+        .with_title(concat!(
+            "VCMacRemoteBuilder  ·  v",
+            env!("CARGO_PKG_VERSION")
+        ))
         .with_theme(Some(tao::window::Theme::Dark))
         .with_inner_size(LogicalSize::new(1140., 775.))
         .with_min_inner_size(LogicalSize::new(800., 575.))
@@ -259,6 +263,11 @@ fn launch() -> Result<()> {
                     });
                     let initial_op=msg["op"].as_str().context("未知请求")?;
                     let from_chat=initial_op.starts_with("ai");
+                    if matches!(initial_op,"results"|"outputs") { error_op="outputsError"; }
+                    if matches!(initial_op,"run"|"choose"|"sample"|"save"|"vscode"|"forgetPassword"|"results"|"outputs")
+                        && (agent.running() || agent.busy()) {
+                        return Err(anyhow!("助手指令仍在处理，请等它显示操作预览后再操作。"));
+                    }
                     if from_chat {
                         error_op=if matches!(initial_op,"aiSave"|"aiTest"|"aiClear"){"aiSettingsError"}else{"aiError"};
                         let p=proxy.clone();
@@ -301,7 +310,11 @@ fn launch() -> Result<()> {
                             if let Some(tx)=&commands {
                                 match engine::debug_command(&msg["cmd"]) {
                                     Ok(c)=>if tx.try_send(c).is_err(){send(json!({"op":"log","text":"指令未发送，调试会话已结束或正在处理上一条指令。\n"}));},
-                                    Err(e)=>send(json!({"op":"debugEvent","data":{"event":"error","text":e.to_string()}}))
+                                    Err(e)=>{
+                                        let op=msg["cmd"]["op"].as_str().unwrap_or("");
+                                        let recoverable=matches!(op,"break"|"pause"|"continue"|"next"|"step"|"out");
+                                        send(json!({"op":"debugEvent","data":{"event":"error","recoverable":recoverable,"command":op,"text":e.to_string()}}))
+                                    }
                                 }
                             }
                         }
@@ -309,6 +322,7 @@ fn launch() -> Result<()> {
                             let path=latest.clone().unwrap_or_else(||setup::results(&base,&config));
                             fs::create_dir_all(&path)?;native::reveal(&path)?;
                             acknowledge();
+                            if from_chat { send(json!({"op":"aiOpenedOutputs"})); }
                         }
                         "choose"|"output"|"sample" if active.is_none() && !agent.running()=>{
                             let path=if op=="sample"{Some(setup::sample(&base)?)}else{native::pick_folder()?};

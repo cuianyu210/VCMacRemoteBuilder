@@ -404,6 +404,9 @@ def run(debugger):
                 raise ValueError("命令缓冲超过 1 MiB。")
             while b"\n" in pending:
                 data, pending = pending.split(b"\n", 1)
+                # Process identity is a session boundary, not a retryable command error.
+                authorized()
+                operation = None
                 try:
                     command = json.loads(data.decode("utf-8"))
                     if not isinstance(command, dict) or set(command) - {"op", "file", "line"}:
@@ -411,7 +414,6 @@ def run(debugger):
                     operation = command.get("op")
                     if operation not in ("next", "step", "out", "continue", "stop", "break", "pause"):
                         raise ValueError("不支持该调试命令。")
-                    authorized()
                     if operation == "stop":
                         _kill_owned(process, owned_pid, listener)
                         tail_logs(True)
@@ -446,7 +448,12 @@ def run(debugger):
                         step_deadline = time.monotonic() + 15
                     emit("log", text="已执行 {}，等待真实停止事件。\n".format(operation))
                 except (ValueError, RuntimeError, OSError, json.JSONDecodeError) as error:
-                    emit("error", text=str(error))
+                    authorized()
+                    current_state = process.GetState()
+                    if operation not in ("break", "pause", "continue", "next", "step", "out") or current_state in terminal_states:
+                        raise
+                    emit("error", text=str(error), recoverable=True, command=operation,
+                         state="stopped" if current_state in stopped_states else "running")
             time.sleep(0.1)
     except BaseException as error:
         if emit is not None:

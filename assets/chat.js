@@ -1,5 +1,5 @@
 // VC: assistant output stays text. Only native tickets reach the action dispatcher.
-const vc = {busy:false, streaming:null, plan:null, timer:null, logs:[], attached:[], task:null, chip:null, saveUser:null, authSaved:false, authBound:'', command:false};
+const vc = {busy:false, dispatching:false, streaming:null, plan:null, timer:null, logs:[], attached:[], task:null, chip:null, saveUser:null, authSaved:false, authBound:'', command:false};
 const $node=(tag,cls='',text='')=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
 function tinyButton(title,click,cls='text'){
  const b=$node('button',cls,title);b.type='button';b.onclick=click;return b;
@@ -61,21 +61,27 @@ function resetConversation(){
  retireRestore();
  $('clipList').replaceChildren();$('clipSite').textContent='';
  if($('clipDialog').open)$('clipDialog').close();
- vc.attached=[];vc.logs=[];vc.task=null;vc.streaming=null;vc.busy=false;
+ vc.attached=[];vc.logs=[];vc.task=null;vc.streaming=null;vc.busy=false;vc.dispatching=false;
  $('transcript').replaceChildren($('greeting'));$('greeting').hidden=false;
  $('draft').value='';$('draft').style.height='auto';renderAttachment();paintChat();mascot('idle')
 }
 function paintChat(){
- const waiting=!!vc.plan||!!vc.saving,working=vc.busy;
+ const waiting=!!vc.plan||!!vc.saving,pending=vc.dispatching,working=vc.busy;
+ // The bridge is asynchronous: an action ticket may already exist in Rust
+ // before the WebView receives it. Lock only this dispatch window, not a model reply.
+ const manualLocked=waiting||pending;
+ for(const el of document.querySelectorAll('[data-lock]'))el.disabled=!!active||manualLocked;
+ if(!active)$('build').disabled=manualLocked;
+ $('outputs').disabled=manualLocked;
  const button=$('chatSend');
- button.disabled=waiting||(!working&&!$('draft').value.trim());button.classList.toggle('wait',working);
- button.title=working?'停止回答':'发送 (Enter)';button.setAttribute('aria-label',button.title);
+ button.disabled=waiting||pending||(!working&&!$('draft').value.trim());button.classList.toggle('wait',working);
+ button.title=pending?'正在核对指令':working?'停止回答':'发送 (Enter)';button.setAttribute('aria-label',button.title);
  button.querySelector('path').setAttribute('d',working?'M6 6h12v12H6z':'M12 20V4m-7 7 7-7 7 7');
- $('draft').disabled=waiting;$('draft').placeholder=waiting?'请先处理上面的操作卡…':'告诉我你想做什么…';
- $('inputHint').textContent=working?'停止回答':'Enter 发送';
+ $('draft').disabled=waiting||pending;$('draft').placeholder=waiting?'请先处理上面的操作卡…':pending?'正在核对指令…':'告诉我你想做什么…';
+ $('inputHint').textContent=pending?'正在核对指令…':working?'停止回答':'Enter 发送';
  for(const id of ['pastButton','newChat','modelMenu','clip','aiEntry'])$(id).disabled=waiting||working;
  if(active)for(const id of ['pastButton','newChat','modelMenu'])$(id).disabled=true;
- if(!active) {for(const id of ['pick','sample'])$(id).disabled=waiting||working;}
+ if(!active) {for(const id of ['pick','sample'])$(id).disabled=waiting||pending||working;}
  $('modelName').textContent=aiSavedProfile?.model||'接入 AI';
  $('modelMenu').classList.toggle('ready',!!aiSavedProfile);
  $('modelMenu').title=aiSavedProfile?aiSavedProfile.model+' · '+aiSavedProfile.base:'设置模型或自定义中转站';
@@ -277,20 +283,22 @@ function removeThread(el,id){
  post('aiDelete',{id,confirmed:true})
 }
 function submitChat(){
- if(vc.plan||vc.saving)return;
+ if(vc.plan||vc.saving||vc.dispatching)return;
  if(vc.busy){post('aiCancel');return}
  const text=$('draft').value.trim();if(!text)return;
  if(/(?:\b(?:sk-|ghp_|github_pat_)\S{7,}|BEGIN .{0,30}PRIVATE KEY|(?:password|authorization|api[ _-]?key|密码|密钥|口令)\s*[:=：]\s*\S+)/i.test(text)){
    toast('像是密码或密钥，请放到设置里，不要粘贴到对话。');return
  }
  if(text.length>4000){toast('请把消息缩短到 4000 个字以内。');return}
- if(!target()){$('advanced').open=true;toast('请先检查构建选项中的版本。');return}
+ // A broken target must not prevent asking how to fix it. Native code validates
+ // the requested target before creating any executable action ticket.
  const attach=vc.attached.slice();vc.attached=[];renderAttachment();
  const user=say(text,'user');if(attach.length)user.body.append($node('div','dim','已选 '+attach.length+' 条脱敏报错'));
- $('draft').value='';$('draft').style.height='auto';showPane('chat');vc.busy=true;paintChat();mascot('thinking');
+ $('draft').value='';$('draft').style.height='auto';showPane('chat');vc.busy=true;vc.dispatching=true;paintChat();mascot('thinking');
  post('aiSend',{cfg,text,attach})
 }
 function chatEvent(m){
+ if(['aiStart','aiAnswer','aiFinal','aiError','aiPlan','aiDebug'].includes(m.op))vc.dispatching=false;
  if(['aiProfile','aiSettingsError','aiTested'].includes(m.op)){
     aiSettingsReceive(m);
     if(m.op==='aiProfile'){
@@ -300,8 +308,12 @@ function chatEvent(m){
     }
     return
  }
- if(m.op==='aiNotice'){toast(m.text);return}
- if(m.op==='aiStart'){vc.streaming=say('让我看看…','author','thinking',aiSavedProfile?.model||'AI');vc.full='';return}
+ if(m.op==='aiNotice'){
+   if(vc.dispatching){vc.dispatching=false;vc.busy=false;paintChat();mascot('error');say(m.text,'author','error','未执行')}
+   else toast(m.text);
+   return
+ }
+ if(m.op==='aiStart'){vc.streaming=say('让我看看…','author','thinking',aiSavedProfile?.model||'AI');vc.full='';paintChat();return}
  if(m.op==='aiDelta'){
    if(vc.streaming){
      vc.full+=m.text;const node=vc.streaming.words;
@@ -359,7 +371,7 @@ function resetReplace(){
  clearTimeout(vc.replaceTimer);vc.replaceConfirm=false;$('saveSettings').textContent='保存设置'
 }
 function generalSave(){
- if(vc.plan||active||vc.saving)return;
+ if(vc.plan||active||vc.saving||vc.dispatching)return;
  const typed=$('sshMode').value==='saved'?$('sshSecret').value:'';
  if($('sshMode').value==='saved'&&!typed&&!matchLogin()){
     $('passwordNote').textContent='请输入这个账户的 Mac 登录密码，或改选交互登录。';$('sshSecret').focus();return

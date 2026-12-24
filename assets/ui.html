@@ -335,11 +335,12 @@ function updateDeviceControls(){
  $('deviceClose').disabled=preparing&&devicePhase==='installing';
 }
 function resetDeviceSelection(){
+ $('deviceProvision').checked=false;
  devices=[];deviceIndex=-1;const option=document.createElement('option');option.value='';option.textContent='请先刷新设备，再手动选择';$('deviceSelect').replaceChildren(option);$('deviceSelect').value='';
  $('deviceDetail').textContent='刷新只读取 Mac 能看到的设备，不上传源码；需要登录时请在 OpenSSH 窗口中操作。';
 }
 function openDevices(){
- if(active||!mode().xcode)return;
+ if(active||vc.dispatching||vc.plan||vc.saving||!mode().xcode)return;
  devicePhase='idle';installDecisionSent=false;deviceInstalled=false;installedStatus='';resetDeviceSelection();
  $('deviceTeam').value='';$('deviceBundle').value='';$('deviceLaunch').checked=true;$('deviceProvision').checked=false;$('installConfirm').hidden=true;
  switchInstallMode('simulator');$('deviceModal').showModal();updateDeviceControls();
@@ -354,7 +355,7 @@ function switchInstallMode(next){
  updateDeviceControls();
 }
 function refreshDevices(){
- if(active||installMode!=='physical')return;
+ if(active||vc.dispatching||installMode!=='physical')return;
  resetDeviceSelection();devicePhase='loading';$('installConfirm').hidden=true;
  deviceNotice('正在只读查询设备列表；不会上传源码或安装应用。需要登录时请查看 OpenSSH 窗口。');
  clearLog();showPane('output');lock('devices');status('正在查询实体设备','busy');append('› 刷新实体设备（只读，不上传源码）\n','info');
@@ -372,7 +373,7 @@ function closeDevices(){
  resetDeviceSelection();$('deviceModal').close();updateDeviceControls();
 }
 function prepareDeviceInstall(){
- if(active)return;
+ if(active||vc.dispatching||vc.plan||vc.saving)return;
  if(installMode==='simulator'){
    if(!cfg.project||!mode().xcode)return toast('请先选择要构建的 Xcode 项目。');
    deviceRequestedLaunch=$('deviceLaunch').checked;devicePhase='simrunning';deviceInstalled=false;installedStatus='';installDecisionSent=false;
@@ -493,7 +494,15 @@ function debugEvent(data){
    requestAnimationFrame(()=>{const a=$('sourceCode').querySelector('.active-line');if(a)a.scrollIntoView({block:'center',inline:'nearest'})});
    status('已暂停 · 可查看现场或单步执行','good');
  }else if(d.event==='exit'){debugPhase='exited';append('[调试] '+(d.text||'目标进程已退出。')+'\n','info');status('调试进程已退出','good')}
- else if(d.event==='error'){debugPhase='error';append('[调试] '+(d.text||d.message||'调试器报告错误。')+'\n','err');status('调试出现错误','bad')}
+ else if(d.event==='error'){
+   if(d.recoverable===true&&['break','pause','continue','next','step','out'].includes(d.command)){
+     if(d.state==='stopped')debugPhase='stopped';
+     else if(d.state==='running')debugPhase='running';
+     const message=d.text||d.message||'此调试指令没有执行，可以修改后重试。';
+     append('[调试指令未执行] '+message+'\n','err');
+     status(debugPhase==='stopped'?'上一停点仍有效 · 可修正命令后重试':'命令未执行 · 调试进程仍在运行','bad');
+   }else{debugPhase='error';append('[调试] '+(d.text||d.message||'调试器报告错误。')+'\n','err');status('调试出现错误','bad')}
+ }
  updateDebugger();
 }
 function lock(a){
@@ -565,7 +574,7 @@ $('arch').onchange=target;$('minos').oninput=target;
 $('minos').onblur=()=>{if(target())$('minos').value=cfg.min_os};
 $('iosmin').oninput=target;$('iosmin').onblur=()=>{if(target())$('iosmin').value=cfg.ios_min};$('scheme').oninput=target;
 function run(a){
- if(active||!cfg||vc.plan||vc.saving)return;
+ if(active||!cfg||vc.plan||vc.saving||vc.dispatching)return;
  if(['preview','debug','logs'].includes(a)&&!mode().xcode){toast('预览、调试和运行日志仅支持 Xcode 应用。');return}
  if(a!=='doctor'&&!target()){$('advanced').open=true;$(mode().ios?'iosmin':'minos').focus();return}
  if(a!=='doctor'&&!cfg.project){toast('请先选择项目文件夹，也可以载入示例。');return}
@@ -580,10 +589,10 @@ function run(a){
  post('run',{cfg,action:a})
 }
 function fill(c){for(const k of ['host','user','port','devkit','jobs','output'])$(k).value=c[k];$('artifacts').value=c.artifacts.join('; ');sshFill(c);$('projectFile').value=c.project_file??'';$('exportPlist').value=c.export_plist??'ExportOptions.plist';modeUI()}
-$('pick').onclick=()=>post('choose');
-$('sample').onclick=()=>{pendingSample=true;post('sample')};
-$('outputs').onclick=()=>post('results');
-$('vscode').onclick=()=>{if(!target())return $(mode().ios?'iosmin':'minos').focus();cfg.project?post('vscode',{cfg}):toast('请先选择项目')};
+$('pick').onclick=()=>{if(vc.dispatching||vc.plan||vc.saving||vc.busy)return;post('choose')};
+$('sample').onclick=()=>{if(vc.dispatching||vc.plan||vc.saving||vc.busy)return;pendingSample=true;post('sample')};
+$('outputs').onclick=()=>{if(vc.dispatching||vc.plan||vc.saving||active)return;post('results')};
+$('vscode').onclick=()=>{if(vc.dispatching)return toast('等 VC 显示操作预览后再继续。');if(!target())return $(mode().ios?'iosmin':'minos').focus();cfg.project?post('vscode',{cfg}):toast('请先选择项目')};
 $('settings').onclick=()=>{fill(cfg);$('modal').showModal()};
 $('chooseOutput').onclick=()=>post('output');$('close').onclick=()=>$('modal').close();
 $('defaults').onclick=()=>fill({host:'127.0.0.1',port:2222,user:'builder',devkit:'DevKit',batch:false,output:'',artifacts:[],jobs:6,project_file:'',export_plist:'ExportOptions.plist'});
@@ -648,7 +657,7 @@ window.receive=m=>{
  case 'init':cfg=normalize(m.cfg);test=m.test;vc.authStored=!!m.sshStored;vc.authSaved=m.sshSaved;vc.authBound=m.sshSaved?sshBound(cfg):'';render();paintChat();if(test)$('sample').click();break;
  case 'project':{
  const sample=pendingSample;pendingSample=false;if(m.path!==cfg.project){resetConversation();showPane('chat')}
- if(cfg.project!==m.path||sample){cfg.project=m.path;cfg.artifacts=[];cfg.break_file='';cfg.break_line=0;clearLog();clearDebugger();$('time').textContent='';status('就绪')}
+ if(cfg.project!==m.path||sample){cfg.project=m.path;cfg.artifacts=[];cfg.break_file='';cfg.break_line=0;cfg.scheme='';cfg.project_file='';cfg.export_plist='ExportOptions.plist';cfg.profile='Release';$('outputs').title='';clearLog();clearDebugger();$('time').textContent='';status('就绪')}
  if(sample){cfg.kind='macapp';cfg.profile='Release';cfg.scheme='';cfg.project_file='';cfg.ios_min='';cfg.export_plist='ExportOptions.plist'}
  render();if(test){
     $('arch').value='arm64';$('minos').value='10.15';if(target())return post('verified',{ok:false});
@@ -678,6 +687,8 @@ window.receive=m=>{
  vc.authStored=vc.authSaved=false;vc.authBound='';cfg.remember_password=false;if($('sshMode').value==='saved')$('sshMode').value='ask';sshUi(true);$('passwordNote').textContent='已清除本机保存的登录密码。';
  if(test)post('verified',{ok:!!(vc.selfCheck&&!active&&!vc.plan&&$('passwordBox').hidden&&$('forgetPass').hidden)});
  break;
+ case 'outputsError':toast('无法打开产物目录：'+m.text);break;
+ case 'aiOpenedOutputs':say('产物目录已打开。','author','ok','工作台');break;
  case 'info':say(m.text,'author','ok','工作台');showPane('chat');break;
  case 'error':
  if(vc.saving){vc.saving=null;if(vc.restore)vc.restore.button.disabled=false;paintChat();$('passwordNote').textContent=m.text;toast(m.text);break}

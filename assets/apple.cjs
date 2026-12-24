@@ -207,6 +207,9 @@ async function runApple({ kind, profile, jobs, source, build, log, targetArch = 
   else abFs.mkdirSync(derived, { mode: 0o700 });
   log('[构建目录] ' + staging + '\n');
   const common = ['xcodebuild', ...selector, '-scheme', scheme, '-configuration', profile, '-derivedDataPath', derived, '-jobs', String(jobs)];
+  // Xcode's debug dylib trampoline hides main from the standalone LLDB target.
+  // Override only this debug invocation; never rewrite the user's project.
+  if (action === 'debug') common.push('ENABLE_DEBUG_DYLIB=NO');
   const platform = simulator ? 'iPhoneSimulator' : kind === 'macapp' ? 'MacOSX' : 'iPhoneOS';
   if (kind === 'macapp') common.push('-sdk', 'macosx', '-destination', 'generic/platform=macOS', 'ARCHS=' + targetArch, 'ONLY_ACTIVE_ARCH=NO', 'MACOSX_DEPLOYMENT_TARGET=' + minOS);
   else if (simulator) {
